@@ -1,1144 +1,1555 @@
 /**
- * 《生理時鐘大冒險》（Chronotype Adventure）
- * 核心遊戲邏輯：關卡管理、生活時間排程、睡眠時數計算、睡前環境互動、精神值模擬、評分與自由過關
+ * ============================================================================
+ * 《全壘打大作戰》（Home Run Adventure）
+ * 核心遊戲邏輯、知識決策系統、拋體物理引擎、Canvas 2D 渲染與 Web Audio 音效合成
+ * ============================================================================
  */
 
-// =============================================================================
-// 一、 音效管理器（Web Audio API 原生合成音效 ＋ WAV 相容，100% 離線可用）
-// =============================================================================
-class SoundManager {
-  constructor() {
-    this.muted = false;
-    this.audioCtx = null;
-    try {
-      this.muted = localStorage.getItem('chronotype_sound_muted') === 'true';
-    } catch (e) {
-      this.muted = false;
-    }
-  }
+(function () {
+  "use strict";
 
-  initAudio() {
-    if (!this.audioCtx) {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (AudioContextClass) {
-        this.audioCtx = new AudioContextClass();
+  /* ==========================================================================
+     一、 音效管理模組（Web Audio API 程序化合成，零外部依賴）
+     ========================================================================== */
+  class SoundManager {
+    constructor() {
+      this.ctx = null;
+      this.enabled = true;
+      this.initialized = false;
+    }
+
+    init() {
+      if (this.initialized) return;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          this.ctx = new AudioContextClass();
+          this.initialized = true;
+        }
+      } catch (e) {
+        console.warn("Web Audio API not supported", e);
       }
     }
-    if (this.audioCtx && this.audioCtx.state === 'suspended') {
-      this.audioCtx.resume();
+
+    resume() {
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume();
+      }
     }
-  }
 
-  toggleMute() {
-    this.muted = !this.muted;
-    try {
-      localStorage.setItem('chronotype_sound_muted', this.muted);
-    } catch (e) {}
-    return this.muted;
-  }
+    toggle() {
+      this.enabled = !this.enabled;
+      return this.enabled;
+    }
 
-  playClick() {
-    if (this.muted) return;
-    this.initAudio();
-    if (!this.audioCtx) return;
-    const t = this.audioCtx.currentTime;
-    const osc = this.audioCtx.createOscillator();
-    const gain = this.audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(650, t);
-    osc.frequency.exponentialRampToValueAtTime(320, t + 0.08);
-    gain.gain.setValueAtTime(0.2, t);
-    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.08);
-    osc.connect(gain);
-    gain.connect(this.audioCtx.destination);
-    osc.start(t);
-    osc.stop(t + 0.08);
-  }
+    // 1. 按鈕點擊聲（清脆泡泡音）
+    playClick() {
+      if (!this.enabled || !this.ctx) return;
+      this.resume();
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
 
-  playSnap() {
-    if (this.muted) return;
-    this.initAudio();
-    if (!this.audioCtx) return;
-    const t = this.audioCtx.currentTime;
-    const osc = this.audioCtx.createOscillator();
-    const gain = this.audioCtx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(523.25, t);
-    osc.frequency.setValueAtTime(783.99, t + 0.05);
-    gain.gain.setValueAtTime(0.25, t);
-    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.14);
-    osc.connect(gain);
-    gain.connect(this.audioCtx.destination);
-    osc.start(t);
-    osc.stop(t + 0.14);
-  }
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(600, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.08);
 
-  playCheck() {
-    if (this.muted) return;
-    this.initAudio();
-    if (!this.audioCtx) return;
-    const t = this.audioCtx.currentTime;
-    const osc = this.audioCtx.createOscillator();
-    const gain = this.audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(440, t);
-    osc.frequency.exponentialRampToValueAtTime(880, t + 0.25);
-    gain.gain.setValueAtTime(0.2, t);
-    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.25);
-    osc.connect(gain);
-    gain.connect(this.audioCtx.destination);
-    osc.start(t);
-    osc.stop(t + 0.25);
-  }
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
 
-  playSuccess() {
-    if (this.muted) return;
-    this.initAudio();
-    if (!this.audioCtx) return;
-    const notes = [523.25, 659.25, 783.99, 1046.50];
-    notes.forEach((freq, idx) => {
-      const t = this.audioCtx.currentTime + idx * 0.1;
-      const osc = this.audioCtx.createOscillator();
-      const gain = this.audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.2, t);
-      gain.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
       osc.connect(gain);
-      gain.connect(this.audioCtx.destination);
-      osc.start(t);
-      osc.stop(t + 0.2);
-    });
-  }
+      gain.connect(this.ctx.destination);
 
-  playFanfare() {
-    if (this.muted) return;
-    this.initAudio();
-    if (!this.audioCtx) return;
-    const chords = [
-      { f: [523.25, 659.25, 783.99], dur: 0.3, offset: 0 },
-      { f: [587.33, 739.99, 880.00], dur: 0.3, offset: 0.35 },
-      { f: [659.25, 830.61, 1046.50], dur: 0.7, offset: 0.7 }
-    ];
-    chords.forEach(c => {
-      c.f.forEach(freq => {
-        const t = this.audioCtx.currentTime + c.offset;
-        const osc = this.audioCtx.createOscillator();
-        const gain = this.audioCtx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, t);
-        gain.gain.setValueAtTime(0.15, t);
-        gain.gain.exponentialRampToValueAtTime(0.005, t + c.dur);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+
+    // 2. 揮棒破空聲（風切聲）
+    playSwing() {
+      if (!this.enabled || !this.ctx) return;
+      this.resume();
+      const now = this.ctx.currentTime;
+      const bufferSize = this.ctx.sampleRate * 0.2;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const output = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        output[i] = Math.random() * 2 - 1;
+      }
+
+      const whiteNoise = this.ctx.createBufferSource();
+      whiteNoise.buffer = buffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(400, now);
+      filter.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+      filter.frequency.exponentialRampToValueAtTime(300, now + 0.2);
+      filter.Q.value = 3.0;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.01, now);
+      gain.gain.linearRampToValueAtTime(0.3, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+      whiteNoise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      whiteNoise.start(now);
+      whiteNoise.stop(now + 0.2);
+    }
+
+    // 3. 擊球木棒清脆聲
+    playHit() {
+      if (!this.enabled || !this.ctx) return;
+      this.resume();
+      const now = this.ctx.currentTime;
+
+      // 擊球高頻瞬態沖擊
+      const osc1 = this.ctx.createOscillator();
+      const gain1 = this.ctx.createGain();
+      osc1.type = "triangle";
+      osc1.frequency.setValueAtTime(1200, now);
+      osc1.frequency.exponentialRampToValueAtTime(320, now + 0.12);
+      gain1.gain.setValueAtTime(0.5, now);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc1.connect(gain1);
+      gain1.connect(this.ctx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.12);
+
+      // 木質共振低音
+      const osc2 = this.ctx.createOscillator();
+      const gain2 = this.ctx.createGain();
+      osc2.type = "sine";
+      osc2.frequency.setValueAtTime(260, now);
+      osc2.frequency.exponentialRampToValueAtTime(90, now + 0.18);
+      gain2.gain.setValueAtTime(0.4, now);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc2.connect(gain2);
+      gain2.connect(this.ctx.destination);
+      osc2.start(now);
+      osc2.stop(now + 0.18);
+    }
+
+    // 4. 擊中全壘打牆撞擊聲
+    playWallHit() {
+      if (!this.enabled || !this.ctx) return;
+      this.resume();
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(40, now + 0.25);
+      gain.gain.setValueAtTime(0.35, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+
+    // 5. 全壘打慶祝歡呼與勝利和弦
+    playHomeRun() {
+      if (!this.enabled || !this.ctx) return;
+      this.resume();
+      const notes = [261.63, 329.63, 392.0, 523.25]; // C4, E4, G4, C5
+      notes.forEach((freq, i) => {
+        const startTime = this.ctx.currentTime + i * 0.12;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, startTime);
+        gain.gain.setValueAtTime(0.25, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.45);
         osc.connect(gain);
-        gain.connect(this.audioCtx.destination);
+        gain.connect(this.ctx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + 0.45);
+      });
+
+      // 觀眾歡呼聲（模擬多重噪聲）
+      const bufferSize = this.ctx.sampleRate * 1.8;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(800, this.ctx.currentTime);
+      filter.Q.value = 1.5;
+
+      const cheerGain = this.ctx.createGain();
+      const cNow = this.ctx.currentTime + 0.2;
+      cheerGain.gain.setValueAtTime(0.01, cNow);
+      cheerGain.gain.linearRampToValueAtTime(0.25, cNow + 0.4);
+      cheerGain.gain.exponentialRampToValueAtTime(0.001, cNow + 1.6);
+
+      noise.connect(filter);
+      filter.connect(cheerGain);
+      cheerGain.connect(this.ctx.destination);
+      noise.start(cNow);
+      noise.stop(cNow + 1.6);
+    }
+
+    // 6. 挑戰失敗音效（下行沮喪滑音）
+    playFail() {
+      if (!this.enabled || !this.ctx) return;
+      this.resume();
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(330, now);
+      osc.frequency.linearRampToValueAtTime(140, now + 0.5);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.5);
+    }
+
+    // 7. 最終冠軍盛大慶典和弦
+    playChampion() {
+      if (!this.enabled || !this.ctx) return;
+      this.resume();
+      const melody = [
+        { f: 261.63, d: 0.2 },
+        { f: 261.63, d: 0.2 },
+        { f: 261.63, d: 0.2 },
+        { f: 329.63, d: 0.4 },
+        { f: 392.0, d: 0.3 },
+        { f: 523.25, d: 0.8 },
+      ];
+      let t = this.ctx.currentTime;
+      melody.forEach((note) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(note.f, t);
+        gain.gain.setValueAtTime(0.28, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + note.d);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
         osc.start(t);
-        osc.stop(t + c.dur);
+        osc.stop(t + note.d);
+        t += note.d * 0.9;
       });
-    });
-  }
-}
-
-// =============================================================================
-// 二、 關卡資料設定（三大關卡與教育主題）
-// =============================================================================
-const LEVELS = [
-  // -------------------------------------------------------------
-  // 第一關：晨光活力計畫（晨型小狗 Inu）
-  // -------------------------------------------------------------
-  {
-    id: 1,
-    name: '第一關：晨光活力計畫',
-    character: 'inu',
-    charName: 'Inu（晨型小狗）',
-    typeTag: '🌅 晨型小狗',
-    avatar: 'assets/characters/inu.svg',
-    story: '「Inu 是一隻喜歡早起的小狗！可是今天他的生活時間表被打亂了！你能幫他重新安排一天的生活嗎？」',
-    cards: [
-      { id: 'card_wake', title: '起床', icon: '⏰' },
-      { id: 'card_breakfast', title: '吃早餐', icon: '🍳' },
-      { id: 'card_school', title: '上學', icon: '🎒' },
-      { id: 'card_sports', title: '運動', icon: '⚽' },
-      { id: 'card_study', title: '讀書', icon: '📚' },
-      { id: 'card_sleep', title: '睡覺', icon: '💤' }
-    ],
-    slots: [
-      { id: 'slot_0700', time: '07:00', period: '早晨時光' },
-      { id: 'slot_0730', time: '07:30', period: '晨間用餐' },
-      { id: 'slot_0800', time: '08:00', period: '上午上學' },
-      { id: 'slot_1600', time: '16:00', period: '放學課外' },
-      { id: 'slot_1900', time: '19:00', period: '夜間專注' },
-      { id: 'slot_2130', time: '21:30', period: '就寢時分' }
-    ]
-  },
-
-  // -------------------------------------------------------------
-  // 第二關：夜貓子的時間表（夜型小貓 Neko）
-  // -------------------------------------------------------------
-  {
-    id: 2,
-    name: '第二關：夜貓子的時間表',
-    character: 'neko',
-    charName: 'Neko（夜型小貓）',
-    typeTag: '🌙 夜型小貓',
-    avatar: 'assets/characters/neko.svg',
-    story: '「Neko 是一隻偏向夜型的小貓！晚上總是比較有精神，早上卻常常想睡覺。今天是假日，你能幫他安排適合的生活時間表嗎？」',
-    cards: [
-      { id: 'card_wake', title: '起床', icon: '⏰' },
-      { id: 'card_breakfast', title: '吃早餐', icon: '🥐' },
-      { id: 'card_reading', title: '閱讀', icon: '📖' },
-      { id: 'card_sports', title: '運動', icon: '🏸' },
-      { id: 'card_freetime', title: '自由活動', icon: '🎨' },
-      { id: 'card_sleep', title: '睡覺', icon: '💤' }
-    ],
-    slots: [
-      { id: 'slot_0900', time: '09:00', period: '休閒晨間' },
-      { id: 'slot_1000', time: '10:00', period: '早午餐時光' },
-      { id: 'slot_1400', time: '14:00', period: '午後時光' },
-      { id: 'slot_1700', time: '17:00', period: '傍晚時分' },
-      { id: 'slot_2000', time: '20:00', period: '夜間專注' },
-      { id: 'slot_2300', time: '23:00', period: '就寢放鬆' }
-    ]
-  },
-
-  // -------------------------------------------------------------
-  // 第三關：健康作息大挑戰（Neko × Usagi）
-  // -------------------------------------------------------------
-  {
-    id: 3,
-    name: '第三關：健康作息大挑戰',
-    character: 'neko_usagi',
-    charName: 'Neko × Usagi',
-    typeTag: '✨ 健康作息挑戰',
-    avatar: 'assets/characters/trio.svg',
-    story: '「明天早上 8 點就要上學了！可是 Neko 平常比較晚睡，早上常常起不來。Usagi 決定陪他一起調整作息！你能幫助 Neko 找到比較健康的睡眠習慣嗎？」'
-  }
-];
-
-// =============================================================================
-// 三、 主遊戲類別（ChronotypeAdventure）
-// =============================================================================
-class ChronotypeAdventure {
-  constructor() {
-    this.sound = new SoundManager();
-    this.currentLevelIndex = 0; // 0, 1, 2
-    this.levelScores = [0, 0, 0];
-    this.playerSchedule = {}; // { [slotId]: cardObject }
-    this.selectedCard = null; // 支援「點擊選取 ➔ 點擊槽位放置」雙模式
-    this.draggedCard = null;
-
-    // 第三關專屬狀態
-    this.bedroomState = {
-      phone: 'active', // 'active' (使用中) 或 'off' (收起手機)
-      lamp: 'bright',  // 'bright' (燈光明亮) 或 'soft' (柔和)
-      book: 'closed'   // 'closed' (未翻開) 或 'reading' (安靜閱讀)
-    };
-    this.selectedBedtime = '21:00';
-    this.selectedSleepHours = 10.0;
-
-    // DOM 元素快取
-    this.cacheDom();
-    this.initEvents();
-    this.updateSoundIcon();
-  }
-
-  cacheDom() {
-    // HUD
-    this.hudLevelTag = document.getElementById('hud-level-tag');
-    this.hudLevelTitle = document.getElementById('hud-level-title');
-    this.hudCharAvatar = document.getElementById('hud-char-avatar');
-    this.hudCharName = document.getElementById('hud-char-name');
-    this.hudEnergyBar = document.getElementById('hud-energy-bar');
-    this.hudEnergyVal = document.getElementById('hud-energy-val');
-    this.hudEnergyIcon = document.getElementById('hud-energy-icon');
-    this.hudSleepChip = document.getElementById('hud-sleep-chip');
-    this.hudSleepHours = document.getElementById('hud-sleep-hours');
-    this.hudSleepStatus = document.getElementById('hud-sleep-status');
-    this.btnSoundToggle = document.getElementById('btn-sound-toggle');
-    this.soundIcon = document.getElementById('sound-icon');
-    this.btnResetLevel = document.getElementById('btn-reset-level');
-
-    // Toast
-    this.toastElem = document.getElementById('toast-toast');
-    this.toastText = document.getElementById('toast-text');
-
-    // 畫面容器
-    this.screenStart = document.getElementById('screen-start');
-    this.screenSchedule = document.getElementById('screen-schedule');
-    this.screenBedroom = document.getElementById('screen-bedroom');
-    this.screenVictory = document.getElementById('screen-victory');
-    this.modalResult = document.getElementById('modal-result');
-
-    // 首頁
-    this.btnStartGame = document.getElementById('btn-start-game');
-
-    // 生活時間表畫面（第一、二關）
-    this.levelCharPic = document.getElementById('level-char-pic');
-    this.levelTypeTag = document.getElementById('level-type-tag');
-    this.levelQuestTitle = document.getElementById('level-quest-title');
-    this.levelStoryDesc = document.getElementById('level-story-desc');
-    this.trayCountTag = document.getElementById('tray-count-tag');
-    this.cardsPool = document.getElementById('cards-pool');
-    this.scheduleFillTag = document.getElementById('schedule-fill-tag');
-    this.timeSlotsContainer = document.getElementById('time-slots-container');
-    this.scheduleCheckHint = document.getElementById('schedule-check-hint');
-    this.btnCheckSchedule = document.getElementById('btn-check-schedule');
-
-    // 第三關（臥室環境）
-    this.envCompletedCounter = document.getElementById('env-completed-counter');
-    this.itemPhone = document.getElementById('item-phone');
-    this.imgPhone = document.getElementById('img-phone');
-    this.badgePhone = document.getElementById('badge-phone');
-    this.feedbackPhone = document.getElementById('feedback-phone');
-    this.btnTogglePhone = document.getElementById('btn-toggle-phone');
-
-    this.itemLamp = document.getElementById('item-lamp');
-    this.imgLamp = document.getElementById('img-lamp');
-    this.badgeLamp = document.getElementById('badge-lamp');
-    this.feedbackLamp = document.getElementById('feedback-lamp');
-    this.btnToggleLamp = document.getElementById('btn-toggle-lamp');
-
-    this.itemBook = document.getElementById('item-book');
-    this.imgBook = document.getElementById('img-book');
-    this.badgeBook = document.getElementById('badge-book');
-    this.feedbackBook = document.getElementById('feedback-book');
-    this.btnToggleBook = document.getElementById('btn-toggle-book');
-
-    this.bedtimeOptions = document.getElementById('bedtime-options');
-    this.displayBedtime = document.getElementById('display-bedtime');
-    this.displaySleepHours = document.getElementById('display-sleephours');
-    this.guidelineStatusText = document.getElementById('guideline-status-text');
-    this.btnCompleteLevel3 = document.getElementById('btn-complete-level3');
-
-    // 評量結果彈窗
-    this.resultCharAvatar = document.getElementById('result-char-avatar');
-    this.resultTitle = document.getElementById('result-title');
-    this.resultSubtitle = document.getElementById('result-subtitle');
-    this.resultScoreVal = document.getElementById('result-score-val');
-    this.resultTierBadge = document.getElementById('result-tier-badge');
-    this.resultFeedbackPos = document.getElementById('result-feedback-pos');
-    this.resultFeedbackAdv = document.getElementById('result-feedback-adv');
-    this.btnResultAdjust = document.getElementById('btn-result-adjust');
-    this.btnResultNext = document.getElementById('btn-result-next');
-    this.btnResultNextText = document.getElementById('btn-result-next-text');
-
-    // 最終通關畫面
-    this.confettiCanvas = document.getElementById('confetti-canvas');
-    this.summaryScore1 = document.getElementById('summary-score-1');
-    this.summaryScore2 = document.getElementById('summary-score-2');
-    this.summaryScore3 = document.getElementById('summary-score-3');
-    this.btnPlayAgain = document.getElementById('btn-play-again');
-    this.btnReturnHome = document.getElementById('btn-return-home');
-  }
-
-  initEvents() {
-    // 音效開關
-    this.btnSoundToggle.addEventListener('click', () => {
-      const isMuted = this.sound.toggleMute();
-      this.updateSoundIcon();
-      this.showToast(isMuted ? '🔇 音效已關閉' : '🔊 音效已開啟');
-    });
-
-    // 重設按鈕
-    this.btnResetLevel.addEventListener('click', () => {
-      this.sound.playClick();
-      if (this.currentLevelIndex === 2) {
-        this.resetLevel3();
-      } else {
-        this.resetScheduleLevel();
-      }
-      this.showToast('時間表已重設！');
-    });
-
-    // 開始冒險按鈕
-    this.btnStartGame.addEventListener('click', () => {
-      this.sound.playClick();
-      this.startLevel(0);
-    });
-
-    // 檢查時間表按鈕（第一、二關）
-    this.btnCheckSchedule.addEventListener('click', () => {
-      this.sound.playCheck();
-      this.handleEvaluateSchedule();
-    });
-
-    // 完成第三關按鈕
-    this.btnCompleteLevel3.addEventListener('click', () => {
-      this.sound.playCheck();
-      this.handleEvaluateLevel3();
-    });
-
-    // 結果彈窗按鈕
-    this.btnResultAdjust.addEventListener('click', () => {
-      this.sound.playClick();
-      this.closeModalResult();
-    });
-
-    // 繼續下一關按鈕（絕不受分數限制！）
-    this.btnResultNext.addEventListener('click', () => {
-      this.sound.playClick();
-      this.closeModalResult();
-      this.goToNextLevel();
-    });
-
-    // 最終通關按鈕
-    this.btnPlayAgain.addEventListener('click', () => {
-      this.sound.playClick();
-      this.startLevel(0);
-    });
-
-    this.btnReturnHome.addEventListener('click', () => {
-      this.sound.playClick();
-      this.showScreen(this.screenStart);
-    });
-
-    // 第三關物品點擊事件
-    this.itemPhone.addEventListener('click', () => this.togglePhoneState());
-    this.btnTogglePhone.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.togglePhoneState();
-    });
-
-    this.itemLamp.addEventListener('click', () => this.toggleLampState());
-    this.btnToggleLamp.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.toggleLampState();
-    });
-
-    this.itemBook.addEventListener('click', () => this.toggleBookState());
-    this.btnToggleBook.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.toggleBookState();
-    });
-
-    // 就寢時間按鈕事件
-    const bedtimeBtns = this.bedtimeOptions.querySelectorAll('.btn-bedtime-choice');
-    bedtimeBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        this.sound.playClick();
-        bedtimeBtns.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        this.selectedBedtime = btn.getAttribute('data-time');
-        this.selectedSleepHours = parseFloat(btn.getAttribute('data-hours'));
-        this.updateLevel3Calculation();
-      });
-    });
-  }
-
-  updateSoundIcon() {
-    this.soundIcon.textContent = this.sound.muted ? '🔇' : '🔊';
-  }
-
-  showToast(msg) {
-    this.toastText.textContent = msg;
-    this.toastElem.classList.remove('toast-hidden');
-    clearTimeout(this.toastTimeout);
-    this.toastTimeout = setTimeout(() => {
-      this.toastElem.classList.add('toast-hidden');
-    }, 2400);
-  }
-
-  showScreen(targetScreen) {
-    [this.screenStart, this.screenSchedule, this.screenBedroom, this.screenVictory].forEach(s => {
-      s.classList.remove('active');
-    });
-    targetScreen.classList.add('active');
-  }
-
-  // ===========================================================================
-  // 四、 關卡切換與核心邏輯
-  // ===========================================================================
-  startLevel(index) {
-    this.currentLevelIndex = index;
-    const level = LEVELS[index];
-
-    // 更新 HUD
-    this.hudLevelTag.textContent = `關卡 ${level.id}／3`;
-    this.hudLevelTitle.textContent = level.name.replace(/^第[一二三]關：/, '');
-    this.hudCharAvatar.src = level.avatar;
-    this.hudCharName.textContent = level.charName;
-
-    // 清除選取卡片
-    this.selectedCard = null;
-
-    if (index === 0 || index === 1) {
-      // 第一關或第二關：生活時間安排板
-      this.showScreen(this.screenSchedule);
-      this.setupScheduleLevel(level);
-    } else if (index === 2) {
-      // 第三關：健康作息大挑戰
-      this.showScreen(this.screenBedroom);
-      this.setupBedroomLevel(level);
     }
   }
 
-  // -------------------------------------------------------------
-  // 第一、二關生活時間表渲染與拖曳放置
-  // -------------------------------------------------------------
-  setupScheduleLevel(level) {
-    this.playerSchedule = {};
-    this.levelCharPic.src = level.avatar;
-    this.levelTypeTag.textContent = level.typeTag;
-    this.levelQuestTitle.textContent = level.name;
-    this.levelStoryDesc.textContent = level.story;
+  /* ==========================================================================
+     二、 關卡資料、知識決策題目與物理常數設定
+     ========================================================================== */
+  const PHYSICS = {
+    g: 9.8, // 重力加速度 (公尺/秒^2)
+    vScale: 35.5, // 滿力道初速基準 (公尺/秒)
+    y0: 1.2, // 打擊點離地高度 (公尺)
+    ballRadius: 0.5, // 棒球物理半徑 (公尺)
+    originX: 150, // Canvas 打擊點像素 X
+    groundY: 570, // Canvas 地面像素 Y
+    scale: 9.0, // 像素 / 公尺 (1 公尺 = 9.0 像素)
+  };
 
-    // 渲染活動卡片池
-    this.renderCardsPool(level.cards);
+  const LEVELS = [
+    {
+      id: 1,
+      team: "紐約大都會隊",
+      name: "Citi Field（花旗球場）",
+      difficulty: "距離縮短策略",
+      distance: 75,
+      height: 5,
+      wallColor: "#002d72", // 大都會隊深藍
+      wallTopColor: "#ff5910", // 大都會隊亮橘
+      skyColor: ["#64b5f6", "#e3f2fd"],
+      flagText: "Citi Field",
 
-    // 渲染時間槽位
-    this.renderTimeSlots(level.slots);
+      // 知識決策題目
+      decision: {
+        badge: "⚾ 球團總管決策室 ． 第 1 關",
+        title: "大都會隊的困境",
+        context: "隊上打者最近手感冰冷，全壘打遲遲打不出來，球迷直呼比賽沉悶！身為球團總管，休賽季該如何改建主場，幫助自家打者更容易轟出全壘打？",
+        optA: "把全壘打牆距離向前縮短",
+        optB: "把全壘打牆往後退（拉長距離）",
+        correctChoice: "A",
+        correctFeedback: "🎯 決策完全正確！球場改建中...",
+        wrongFeedback: "🤔 哎呀！如果圍牆往後退，打者會更難打出全壘打喔！",
+        knowledgeText: "💡 知識小百科：2013 年紐約大都會隊主場（Citi Field）就曾因應球員打擊能力不佳而將全壘打牆距離大幅縮短，結果成功提升了隊上球員的全壘打產量，有效拯救了進攻火力！",
+      },
 
-    this.updateScheduleStatus();
-    this.updateEnergyBar(50);
-  }
+      tip: "圍牆已向前縮短至 75 公尺！試著調整角度與力道，轟出大都會隊的第一支全壘打吧！",
+      successMsg: "全壘打！漂亮的一擊！圍牆距離一縮短，剛才那球就順利轟過大都會隊外野了！",
+      summaryKnowledge: "💡 知識小結：縮短全壘打牆距離，是最直接讓全壘打數量增加的球場改建方式！",
+    },
+    {
+      id: 2,
+      team: "波士頓紅襪隊",
+      name: "芬威球場（綠色怪物）",
+      difficulty: "高牆仰角挑戰",
+      distance: 75,
+      height: 11,
+      wallColor: "#1d472a", // 傳奇綠色怪物芬威綠
+      wallTopColor: "#ffeb3b",
+      skyColor: ["#42a5f5", "#bbdefb"],
+      flagText: "綠色怪物 11 公尺",
 
-  resetScheduleLevel() {
-    const level = LEVELS[this.currentLevelIndex];
-    this.setupScheduleLevel(level);
-  }
+      // 知識決策題目
+      decision: {
+        badge: "⚾ 球團總管決策室 ． 第 2 關",
+        title: "波士頓紅襪隊的綠色怪物",
+        context: "紅襪隊主場（芬威球場）位於市區，受街區地形限制，左外野距離本壘非常近（僅 310 英尺），很容易被對手隨便撈出全壘打！在無法向外擴建土地的情況下，身為總管該怎麼防堵對手的全壘打？",
+        optA: "把左外野圍牆大幅加高（建造高牆障礙）",
+        optB: "把左外野圍牆拆掉或降低高度",
+        correctChoice: "A",
+        correctFeedback: "🎯 太有遠見了！傳奇綠色怪物誕生！",
+        wrongFeedback: "🤔 哎呀！如果降低圍牆，對手會更容易撈出全壘打，投手會哭暈在投手丘上！",
+        knowledgeText: "💡 知識小百科：波士頓紅襪隊因街區限制無法拉長外野，於是一口氣將左外野圍牆加高到 11 公尺！這面巨大綠色圍牆就是大聯盟著名的『綠色怪物（Green Monster）』！打者必須打出極高仰角才能翻過 11 公尺高牆！",
+      },
 
-  renderCardsPool(cards) {
-    this.cardsPool.innerHTML = '';
-    cards.forEach(card => {
-      const cardEl = document.createElement('div');
-      cardEl.className = 'activity-card';
-      cardEl.id = `tray_${card.id}`;
-      cardEl.draggable = true;
-      cardEl.setAttribute('data-card-id', card.id);
+      tip: "眼前就是 11 公尺高的綠色怪物！光打得遠還不夠，試著調高擊球角度，才能翻越 11 公尺高牆！",
+      successMsg: "太神啦！你用高仰角漂亮飛越了 11 公尺高的綠色怪物！",
+      summaryKnowledge: "💡 知識小結：面對腹地不足的短外野，加高圍牆能有效防禦全壘打，考驗打者的高仰角打擊技巧！",
+    },
+    {
+      id: 3,
+      team: "科羅拉多落磯隊",
+      name: "庫爾斯球場（高原天堂）",
+      difficulty: "高海拔極限距離",
+      distance: 105,
+      height: 5,
+      wallColor: "#330066", // 落磯隊經典深紫
+      wallTopColor: "#c0c0c0", // 銀白
+      skyColor: ["#ff9800", "#fff3e0"], // 冠軍黃昏氛圍
+      flagText: "海拔 1600M 庫爾斯球場",
 
-      cardEl.innerHTML = `
-        <div class="card-icon-box">${card.icon}</div>
-        <div class="card-title">${card.title}</div>
-        <span class="card-drag-handle">⠿</span>
-      `;
+      // 知識決策題目
+      decision: {
+        badge: "⚾ 球團總管決策室 ． 第 3 關",
+        title: "科羅拉多落磯隊的高原天堂",
+        context: "落磯隊主場海拔超過 1,600 公尺，高山空氣稀薄、地心引力與空氣阻力小，棒球被擊中後容易飛得極遠！為了避免比賽失衡被打成全壘打大賽、保護自家投手，建造球場時球團該怎麼做？",
+        optA: "把全壘打牆的距離加長（建造超深遠外野）",
+        optB: "把全壘打牆的距離縮短到只有 250 英尺",
+        correctChoice: "A",
+        correctFeedback: "🎯 完美決策！打造大聯盟最深遠的外野！",
+        wrongFeedback: "🤔 哎呀！如果把圍牆縮短，在高山空氣稀薄條件下，每場比賽恐怕會被打爆成全壘打大賽！",
+        knowledgeText: "💡 知識小百科：落磯隊球場被稱為『打者天堂、投手墳場』！球團在興建時便將全壘打牆加長（中外野深達 415 英尺），但因為高山空氣稀薄阻力小，至今仍經常出現超過 500 英尺的超大號全壘打！",
+      },
 
-      // 拖曳事件
-      cardEl.addEventListener('dragstart', (e) => {
-        this.sound.playClick();
-        this.draggedCard = card;
-        cardEl.classList.add('dragging');
-        e.dataTransfer.setData('text/plain', card.id);
-      });
+      tip: "高山球場外野深達 105 公尺！將力道拉滿、找出 40°~45° 的最佳拋物線，轟出 500 英尺超大號全壘打！",
+      successMsg: "超大號冠軍全壘打！在高海拔稀薄空氣下，你轟出了超越 500 英尺的冠軍極限遠射！",
+      summaryKnowledge: "💡 知識小結：高海拔空氣稀薄、阻力較小，球能飛得更遠，因此球場需要更深遠的圍牆來平衡比賽！",
+    },
+  ];
 
-      cardEl.addEventListener('dragend', () => {
-        cardEl.classList.remove('dragging');
-        this.draggedCard = null;
-      });
+  /* ==========================================================================
+     三、 粒子系統（彩帶與星星火花）
+     ========================================================================== */
+  class ParticleSystem {
+    constructor() {
+      this.particles = [];
+      this.colors = ["#f44336", "#e91e63", "#9c27b0", "#2196f3", "#4caf50", "#ffeb3b", "#ff9800"];
+    }
 
-      // 點擊選取模式（適合平板、手機操作）
-      cardEl.addEventListener('click', () => {
-        this.sound.playClick();
-        if (this.selectedCard && this.selectedCard.id === card.id) {
-          // 取消選取
-          this.selectedCard = null;
-          cardEl.classList.remove('selected');
-        } else {
-          // 選取新卡片
-          this.cardsPool.querySelectorAll('.activity-card').forEach(c => c.classList.remove('selected'));
-          this.selectedCard = card;
-          cardEl.classList.add('selected');
-          this.showToast(`已選取「${card.title}」，請點擊目標時間格放置！`);
+    // 爆發慶祝彩帶
+    explodeConfetti(x, y, count = 120) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2 + Math.random() * 8;
+        this.particles.push({
+          x: x,
+          y: y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 3,
+          color: this.colors[Math.floor(Math.random() * this.colors.length)],
+          size: 6 + Math.random() * 6,
+          rotation: Math.random() * 360,
+          rotSpeed: (Math.random() - 0.5) * 15,
+          alpha: 1,
+          gravity: 0.15,
+          life: 90 + Math.random() * 40,
+          type: Math.random() > 0.4 ? "rect" : "star",
+        });
+      }
+    }
+
+    // 擊球火花
+    sparkHit(x, y, count = 20) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.5 + Math.random() * 5;
+        this.particles.push({
+          x: x,
+          y: y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          color: "#fff59d",
+          size: 3 + Math.random() * 4,
+          rotation: 0,
+          rotSpeed: 0,
+          alpha: 1,
+          gravity: 0.05,
+          life: 25,
+          type: "spark",
+        });
+      }
+    }
+
+    update() {
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.gravity;
+        p.rotation += p.rotSpeed;
+        p.life--;
+        p.alpha = Math.max(0, p.life / 60);
+
+        if (p.life <= 0 || p.y > 750) {
+          this.particles.splice(i, 1);
         }
-      });
-
-      // 觸控拖曳支援（平板觸控相容）
-      cardEl.addEventListener('touchstart', (e) => {
-        this.selectedCard = card;
-        this.cardsPool.querySelectorAll('.activity-card').forEach(c => c.classList.remove('selected'));
-        cardEl.classList.add('selected');
-      }, { passive: true });
-
-      this.cardsPool.appendChild(cardEl);
-    });
-  }
-
-  renderTimeSlots(slots) {
-    this.timeSlotsContainer.innerHTML = '';
-    slots.forEach(slot => {
-      const slotEl = document.createElement('div');
-      slotEl.className = 'time-slot-card';
-      slotEl.id = `slot_${slot.id}`;
-      slotEl.setAttribute('data-slot-id', slot.id);
-
-      slotEl.innerHTML = `
-        <div class="slot-header">
-          <span class="slot-time-badge">⏰ ${slot.time}</span>
-          <span class="slot-period-name">${slot.period}</span>
-        </div>
-        <div class="slot-content-area" id="slot_content_${slot.id}">
-          <span class="slot-empty-placeholder">點擊或拖入活動</span>
-        </div>
-      `;
-
-      // 拖曳放置目標事件
-      slotEl.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        slotEl.classList.add('drag-over');
-      });
-
-      slotEl.addEventListener('dragleave', () => {
-        slotEl.classList.remove('drag-over');
-      });
-
-      slotEl.addEventListener('drop', (e) => {
-        e.preventDefault();
-        slotEl.classList.remove('drag-over');
-        if (this.draggedCard) {
-          this.assignCardToSlot(this.draggedCard, slot.id);
-        }
-      });
-
-      // 點擊時間格放置（支援選取模式與平板）
-      slotEl.addEventListener('click', () => {
-        if (this.selectedCard) {
-          this.assignCardToSlot(this.selectedCard, slot.id);
-          this.selectedCard = null;
-          this.cardsPool.querySelectorAll('.activity-card').forEach(c => c.classList.remove('selected'));
-        } else if (this.playerSchedule[slot.id]) {
-          // 若槽位已有活動且未選取新卡片，點擊可收回托盤
-          this.sound.playClick();
-          this.removeCardFromSlot(slot.id);
-        }
-      });
-
-      this.timeSlotsContainer.appendChild(slotEl);
-    });
-  }
-
-  assignCardToSlot(card, targetSlotId) {
-    this.sound.playSnap();
-
-    // 檢查該卡片是否已放置在其他槽位，若是則先清空舊槽位（避免重複）
-    for (const [slotId, existingCard] of Object.entries(this.playerSchedule)) {
-      if (existingCard && existingCard.id === card.id && slotId !== targetSlotId) {
-        delete this.playerSchedule[slotId];
-        this.renderSlotContent(slotId, null);
       }
     }
 
-    // 若目標槽位原本已有其他卡片，將原卡片退回托盤或更換
-    const previousCard = this.playerSchedule[targetSlotId];
-    if (previousCard && previousCard.id !== card.id) {
-      // 原卡片返回托盤顯示
-      const prevTrayCard = document.getElementById(`tray_${previousCard.id}`);
-      if (prevTrayCard) prevTrayCard.style.display = 'flex';
-    }
-
-    // 安排新卡片到槽位
-    this.playerSchedule[targetSlotId] = card;
-    this.renderSlotContent(targetSlotId, card);
-
-    // 隱藏托盤中已被使用的卡片
-    const trayCard = document.getElementById(`tray_${card.id}`);
-    if (trayCard) trayCard.style.display = 'none';
-
-    this.updateScheduleStatus();
-  }
-
-  removeCardFromSlot(slotId) {
-    const card = this.playerSchedule[slotId];
-    if (!card) return;
-
-    delete this.playerSchedule[slotId];
-    this.renderSlotContent(slotId, null);
-
-    // 讓卡片重現於托盤
-    const trayCard = document.getElementById(`tray_${card.id}`);
-    if (trayCard) trayCard.style.display = 'flex';
-
-    this.updateScheduleStatus();
-  }
-
-  renderSlotContent(slotId, card) {
-    const contentArea = document.getElementById(`slot_content_${slotId}`);
-    const slotCardEl = document.getElementById(`slot_${slotId}`);
-    if (!contentArea || !slotCardEl) return;
-
-    if (card) {
-      slotCardEl.classList.add('has-card');
-      contentArea.innerHTML = `
-        <div class="placed-activity-pill">
-          <div class="placed-pill-info">
-            <span>${card.icon}</span>
-            <span>${card.title}</span>
-          </div>
-          <button class="btn-remove-slot" title="移除活動回到卡片庫" aria-label="移除活動">✕</button>
-        </div>
-      `;
-      // 綁定移除按鈕
-      const removeBtn = contentArea.querySelector('.btn-remove-slot');
-      removeBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.sound.playClick();
-        this.removeCardFromSlot(slotId);
-      });
-    } else {
-      slotCardEl.classList.remove('has-card');
-      contentArea.innerHTML = `<span class="slot-empty-placeholder">點擊或拖入活動</span>`;
-    }
-  }
-
-  updateScheduleStatus() {
-    const level = LEVELS[this.currentLevelIndex];
-    if (!level || !level.slots) return;
-
-    const totalSlots = level.slots.length;
-    const filledCount = Object.keys(this.playerSchedule).length;
-    const remainingCount = totalSlots - filledCount;
-
-    this.scheduleFillTag.textContent = `已安排 ${filledCount} / ${totalSlots}`;
-    this.trayCountTag.textContent = `${remainingCount} / ${totalSlots} 張`;
-
-    // 精神值模擬與提示
-    const percent = Math.round((filledCount / totalSlots) * 50) + 50;
-    this.updateEnergyBar(percent);
-
-    if (filledCount === totalSlots) {
-      this.btnCheckSchedule.disabled = false;
-      this.scheduleCheckHint.textContent = '🎉 6 張活動已全部安排完成，可以檢查囉！';
-    } else {
-      this.btnCheckSchedule.disabled = true;
-      this.scheduleCheckHint.textContent = `還剩 ${remainingCount} 張活動卡片未安排喔！`;
-    }
-  }
-
-  updateEnergyBar(val) {
-    const clamped = Math.max(0, Math.min(100, val));
-    this.hudEnergyBar.style.width = `${clamped}%`;
-    this.hudEnergyVal.textContent = `${clamped}%`;
-    if (clamped >= 80) {
-      this.hudEnergyIcon.textContent = '🌟';
-    } else if (clamped >= 50) {
-      this.hudEnergyIcon.textContent = '⭐';
-    } else {
-      this.hudEnergyIcon.textContent = '💤';
-    }
-  }
-
-  // ===========================================================================
-  // 五、 評分系統與過關邏輯（核心分離原則：分數絕不限制過關）
-  // ===========================================================================
-
-  // 1. 基本操作任務是否已完成
-  isTaskComplete() {
-    if (this.currentLevelIndex === 0 || this.currentLevelIndex === 1) {
-      const level = LEVELS[this.currentLevelIndex];
-      return Object.keys(this.playerSchedule).length === level.slots.length;
-    } else if (this.currentLevelIndex === 2) {
-      // 第三關：有選取就寢時間即可完成
-      return Boolean(this.selectedBedtime);
-    }
-    return false;
-  }
-
-  // 2. 第一、二關評分計算（0～100 分）
-  calculateScheduleScore() {
-    let score = 0;
-    const levelId = LEVELS[this.currentLevelIndex].id;
-
-    if (levelId === 1) {
-      // 第一關：晨型小狗 Inu（07:00 起床, 07:30 早餐, 08:00 上學, 16:00 運動, 19:00 讀書, 21:30 睡覺）
-      const s0700 = this.playerSchedule['slot_0700']?.id;
-      const s0730 = this.playerSchedule['slot_0730']?.id;
-      const s0800 = this.playerSchedule['slot_0800']?.id;
-      const s1600 = this.playerSchedule['slot_1600']?.id;
-      const s1900 = this.playerSchedule['slot_1900']?.id;
-      const s2130 = this.playerSchedule['slot_2130']?.id;
-
-      if (s0700 === 'card_wake') score += 20;
-      if (s0730 === 'card_breakfast') score += 15;
-      if (s0800 === 'card_school') score += 20;
-      if (s1600 === 'card_sports') score += 15;
-      if (s1900 === 'card_study') score += 15;
-      if (s2130 === 'card_sleep') score += 15;
-
-      // 順序邏輯補償：若起床在早餐前且早餐在上學前
-      const allSlots = ['slot_0700', 'slot_0730', 'slot_0800', 'slot_1600', 'slot_1900', 'slot_2130'];
-      const wakeIdx = allSlots.findIndex(s => this.playerSchedule[s]?.id === 'card_wake');
-      const bfIdx = allSlots.findIndex(s => this.playerSchedule[s]?.id === 'card_breakfast');
-      const schoolIdx = allSlots.findIndex(s => this.playerSchedule[s]?.id === 'card_school');
-
-      if (wakeIdx !== -1 && bfIdx !== -1 && wakeIdx < bfIdx && score < 40) score += 10;
-      if (bfIdx !== -1 && schoolIdx !== -1 && bfIdx < schoolIdx && score < 60) score += 10;
-
-    } else if (levelId === 2) {
-      // 第二關：夜型小貓 Neko（09:00 起床, 10:00 早餐, 14:00 自由活動, 17:00 運動, 20:00 閱讀, 23:00 睡覺）
-      const s0900 = this.playerSchedule['slot_0900']?.id;
-      const s1000 = this.playerSchedule['slot_1000']?.id;
-      const s1400 = this.playerSchedule['slot_1400']?.id;
-      const s1700 = this.playerSchedule['slot_1700']?.id;
-      const s2000 = this.playerSchedule['slot_2000']?.id;
-      const s2300 = this.playerSchedule['slot_2300']?.id;
-
-      if (s0900 === 'card_wake') score += 20;
-      if (s1000 === 'card_breakfast') score += 15;
-      if (s1400 === 'card_freetime') score += 15;
-      if (s1700 === 'card_sports') score += 15;
-      if (s2000 === 'card_reading') score += 20; // 夜型人在夜晚專注閱讀
-      if (s2300 === 'card_sleep') score += 15;
-
-      // 邏輯順序加分
-      const allSlots = ['slot_0900', 'slot_1000', 'slot_1400', 'slot_1700', 'slot_2000', 'slot_2300'];
-      const wakeIdx = allSlots.findIndex(s => this.playerSchedule[s]?.id === 'card_wake');
-      const bfIdx = allSlots.findIndex(s => this.playerSchedule[s]?.id === 'card_breakfast');
-      if (wakeIdx !== -1 && bfIdx !== -1 && wakeIdx < bfIdx && score < 35) score += 10;
-    }
-
-    return Math.max(0, Math.min(100, score));
-  }
-
-  // 3. 取得作息回饋與改善建議
-  getScheduleFeedback(score) {
-    const levelId = LEVELS[this.currentLevelIndex].id;
-    let positive = '';
-    let advice = '';
-
-    if (levelId === 1) {
-      if (score >= 90) {
-        positive = '太棒了！你的安排完美符合晨型小狗 Inu 的生活節奏，早起早睡精神百倍！';
-        advice = '維持規律的晨間陽光與準時就寢，能讓白天的學習專注力達到最高！';
-      } else if (score >= 70) {
-        positive = '很棒的作息規劃！Inu 一整天都能兼顧運動與學習。';
-        advice = '若能把「睡覺」安排在晚上 21:30，早上起床會更神清氣爽喔！';
-      } else if (score >= 50) {
-        positive = '不錯的嘗試！你已經排好了完整的一天活動。';
-        advice = '如果晚上能早一點休息，早晨起床精神會更好喔！';
-      } else {
-        positive = '你順利完成了 Inu 一天的時間表安排！';
-        advice = '換個安排方式，例如讓「起床」在早餐前面、「睡覺」在夜間，會有新的發現喔！';
-      }
-    } else if (levelId === 2) {
-      if (score >= 90) {
-        positive = '太厲害了！你完全掌握了夜貓子 Neko 的假日節奏，兼顧了晚間專注與充足睡眠！';
-        advice = '夜型人在傍晚和夜晚思緒清晰，安排閱讀和思考能發揮最好的學習效益！';
-      } else if (score >= 70) {
-        positive = '很好的假日安排！充分展現了不同作息偏好的特色。';
-        advice = '假日雖然可以稍微晚起，但仍要記得保留運動與放鬆時光喔！';
-      } else if (score >= 50) {
-        positive = '完成了一份有趣的假日生活表，Neko 迫不及待想體驗了！';
-        advice = '夜型人不代表可以無限制熬夜，睡滿 9～10 小時對健康才是最重要的基石！';
-      } else {
-        positive = '你探索了夜型小貓的假日時間規劃！';
-        advice = '試著把閱讀安排在傍晚或晚上、把睡覺安排在夜間，看看精神值的變化吧！';
-      }
-    }
-
-    return { positive, advice };
-  }
-
-  // 4. 第一、二關點擊「檢查時間表」處理
-  handleEvaluateSchedule() {
-    const score = this.calculateScheduleScore();
-    this.levelScores[this.currentLevelIndex] = score;
-
-    const { positive, advice } = this.getScheduleFeedback(score);
-    const level = LEVELS[this.currentLevelIndex];
-
-    this.showResultModal({
-      title: `${level.name.replace(/：.*$/, '')}任務完成！`,
-      subtitle: `${level.charName} 已經有一份新的生活時間表了！`,
-      avatar: level.avatar,
-      score: score,
-      positive: positive,
-      advice: advice,
-      nextBtnText: '繼續下一關 ➔'
-    });
-  }
-
-  // -------------------------------------------------------------
-  // 第三關：健康作息大挑戰邏輯（睡前環境與就寢時數）
-  // -------------------------------------------------------------
-  setupBedroomLevel(level) {
-    this.hudSleepChip.style.display = 'inline-flex';
-    this.updateLevel3Calculation();
-    this.updateLevel3EnvDisplay();
-  }
-
-  resetLevel3() {
-    this.bedroomState = {
-      phone: 'active',
-      lamp: 'bright',
-      book: 'closed'
-    };
-    this.selectedBedtime = '21:00';
-    this.selectedSleepHours = 10.0;
-    const bedtimeBtns = this.bedtimeOptions.querySelectorAll('.btn-bedtime-choice');
-    bedtimeBtns.forEach(b => {
-      b.classList.toggle('active', b.getAttribute('data-time') === '21:00');
-    });
-    this.updateLevel3Calculation();
-    this.updateLevel3EnvDisplay();
-  }
-
-  togglePhoneState() {
-    this.sound.playClick();
-    this.bedroomState.phone = this.bedroomState.phone === 'active' ? 'off' : 'active';
-    this.updateLevel3EnvDisplay();
-  }
-
-  toggleLampState() {
-    this.sound.playClick();
-    this.bedroomState.lamp = this.bedroomState.lamp === 'bright' ? 'soft' : 'bright';
-    this.updateLevel3EnvDisplay();
-  }
-
-  toggleBookState() {
-    this.sound.playClick();
-    this.bedroomState.book = this.bedroomState.book === 'closed' ? 'reading' : 'closed';
-    this.updateLevel3EnvDisplay();
-  }
-
-  updateLevel3EnvDisplay() {
-    // 1. 手機
-    const isPhoneOff = this.bedroomState.phone === 'off';
-    this.imgPhone.src = isPhoneOff ? 'assets/props/phone_off.svg' : 'assets/props/phone_active.svg';
-    this.badgePhone.textContent = isPhoneOff ? '已收起' : '使用中';
-    this.badgePhone.className = `item-state-badge ${isPhoneOff ? 'badge-done' : 'badge-active'}`;
-    this.btnTogglePhone.textContent = isPhoneOff ? '重新拿出' : '收起手機';
-    this.itemPhone.classList.toggle('is-optimized', isPhoneOff);
-    this.feedbackPhone.textContent = isPhoneOff
-      ? '睡前減少使用手機，可以減少光線與內容刺激。'
-      : '睡前使用手機，螢幕藍光與訊息容易刺激大腦保持清醒。';
-
-    // 2. 檯燈
-    const isLampSoft = this.bedroomState.lamp === 'soft';
-    this.imgLamp.src = isLampSoft ? 'assets/props/lamp_soft.svg' : 'assets/props/lamp_bright.svg';
-    this.badgeLamp.textContent = isLampSoft ? '柔和光線' : '燈光明亮';
-    this.badgeLamp.className = `item-state-badge ${isLampSoft ? 'badge-done' : 'badge-warn'}`;
-    this.btnToggleLamp.textContent = isLampSoft ? '調為明亮' : '調為柔和';
-    this.itemLamp.classList.toggle('is-optimized', isLampSoft);
-    this.feedbackLamp.textContent = isLampSoft
-      ? '降低睡前光線亮度，有助於營造放鬆的環境。'
-      : '太亮的光線會抑制褪黑激素分泌，影響睡意產生。';
-
-    // 3. 書本
-    const isBookReading = this.bedroomState.book === 'reading';
-    this.imgBook.src = isBookReading ? 'assets/props/book_open.svg' : 'assets/props/book_closed.svg';
-    this.badgeBook.textContent = isBookReading ? '安靜閱讀' : '未翻開';
-    this.badgeBook.className = `item-state-badge ${isBookReading ? 'badge-done' : 'badge-idle'}`;
-    this.btnToggleBook.textContent = isBookReading ? '放回桌上' : '安靜閱讀';
-    this.itemBook.classList.toggle('is-optimized', isBookReading);
-    this.feedbackBook.textContent = isBookReading
-      ? '睡前安排安靜、放鬆的活動，可以幫助建立規律的睡眠習慣。'
-      : '睡前安排安靜閱讀或聆聽輕柔音樂，有助於情緒放鬆。';
-
-    // 計數
-    let completedCount = 0;
-    if (isPhoneOff) completedCount++;
-    if (isLampSoft) completedCount++;
-    if (isBookReading) completedCount++;
-    this.envCompletedCounter.textContent = `已調整 ${completedCount} / 3 項`;
-  }
-
-  updateLevel3Calculation() {
-    this.displayBedtime.textContent = this.selectedBedtime;
-    this.displaySleepHours.textContent = `${this.selectedSleepHours.toFixed(1)} 小時`;
-    this.hudSleepHours.textContent = `${this.selectedSleepHours.toFixed(1)} 小時`;
-
-    const isAdequate = this.selectedSleepHours >= 9.0;
-    if (isAdequate) {
-      this.guidelineStatusText.textContent = '🎉 很棒！你安排了符合年齡建議的睡眠時間！';
-      this.guidelineStatusText.className = 'guideline-status-text';
-      this.hudSleepStatus.textContent = '充足';
-      this.hudSleepStatus.className = 'stat-status-badge status-good';
-      this.updateEnergyBar(95);
-    } else {
-      this.guidelineStatusText.textContent = '💡 睡眠時間有點短喔！可以試著提早休息。';
-      this.guidelineStatusText.className = 'guideline-status-text warn';
-      this.hudSleepStatus.textContent = '偏短';
-      this.hudSleepStatus.className = 'stat-status-badge status-warn';
-      this.updateEnergyBar(60);
-    }
-  }
-
-  calculateLevel3Score() {
-    let score = 0;
-
-    // 任務一：環境優化（各 15 分，共 45 分）
-    if (this.bedroomState.phone === 'off') score += 15;
-    if (this.bedroomState.lamp === 'soft') score += 15;
-    if (this.bedroomState.book === 'reading') score += 15;
-
-    // 任務二：睡眠時數（符合 9～12 小時得 55 分，稍短也有不同客觀分數）
-    if (this.selectedSleepHours >= 9.5) {
-      score += 55;
-    } else if (this.selectedSleepHours >= 9.0) {
-      score += 45;
-    } else if (this.selectedSleepHours >= 8.5) {
-      score += 35;
-    } else {
-      score += 25;
-    }
-
-    return Math.max(0, Math.min(100, score));
-  }
-
-  handleEvaluateLevel3() {
-    const score = this.calculateLevel3Score();
-    this.levelScores[2] = score;
-
-    let envDone = 0;
-    if (this.bedroomState.phone === 'off') envDone++;
-    if (this.bedroomState.lamp === 'soft') envDone++;
-    if (this.bedroomState.book === 'reading') envDone++;
-
-    let posText = `睡前環境完成了 ${envDone} / 3 項調整，睡眠安排了 ${this.selectedSleepHours.toFixed(1)} 小時！`;
-    let advText = '';
-    if (this.selectedSleepHours < 9.0) {
-      advText = '睡眠時間偏短，面對上學日可試著提早就寢，以維持整天的專注與活力！';
-    } else {
-      advText = '充分運用了「收起手機、柔和燈光與放鬆閱讀」，幫助夜型小貓逐步適應上學日！';
-    }
-
-    this.showResultModal({
-      title: '第三關任務完成！',
-      subtitle: 'Neko 與 Usagi 共同打造了優質的睡眠準備計畫！',
-      avatar: 'assets/characters/trio.svg',
-      score: score,
-      positive: posText,
-      advice: advText,
-      nextBtnText: '領取通關徽章 🏆'
-    });
-  }
-
-  // -------------------------------------------------------------
-  // 結果展示彈窗與跑分動畫（絕不受分數限制）
-  // -------------------------------------------------------------
-  showResultModal(data) {
-    this.resultCharAvatar.src = data.avatar;
-    this.resultTitle.textContent = data.title;
-    this.resultSubtitle.textContent = data.subtitle;
-    this.resultFeedbackPos.textContent = data.positive;
-    this.resultFeedbackAdv.textContent = data.advice;
-    this.btnResultNextText.textContent = data.nextBtnText;
-
-    // 分數等級標籤
-    let tierText = '';
-    if (data.score >= 90) {
-      tierText = '時間規劃高手！';
-    } else if (data.score >= 70) {
-      tierText = '很棒的作息安排！';
-    } else if (data.score >= 50) {
-      tierText = '繼續探索自己的生活節奏！';
-    } else {
-      tierText = '換個安排方式，也許會有新的發現！';
-    }
-    this.resultTierBadge.textContent = tierText;
-
-    // 顯示彈窗
-    this.modalResult.classList.add('show');
-
-    // 數字跑分滾動動畫
-    this.animateScoreCounter(0, data.score, 800);
-  }
-
-  animateScoreCounter(start, end, duration) {
-    const startTime = performance.now();
-    const update = (now) => {
-      const elapsed = now - startTime;
-      const progress = Math.min(1, elapsed / duration);
-      // easeOutCubic
-      const current = Math.floor(start + (end - start) * (1 - Math.pow(1 - progress, 3)));
-      this.resultScoreVal.textContent = current;
-      if (progress < 1) {
-        requestAnimationFrame(update);
-      } else {
-        this.resultScoreVal.textContent = end;
-        this.sound.playSuccess();
-      }
-    };
-    requestAnimationFrame(update);
-  }
-
-  closeModalResult() {
-    this.modalResult.classList.remove('show');
-  }
-
-  // -------------------------------------------------------------
-  // 切換關卡（無條件自由過關）
-  // -------------------------------------------------------------
-  goToNextLevel() {
-    if (this.currentLevelIndex < 2) {
-      this.startLevel(this.currentLevelIndex + 1);
-    } else {
-      // 完成全部三關，進入最終榮譽通關畫面
-      this.showVictoryScreen();
-    }
-  }
-
-  // -------------------------------------------------------------
-  // 最終通關畫面（Victory Screen）
-  // -------------------------------------------------------------
-  showVictoryScreen() {
-    this.sound.playFanfare();
-    this.showScreen(this.screenVictory);
-
-    // 填入三關各別分數
-    this.summaryScore1.textContent = `${this.levelScores[0]} 分`;
-    this.summaryScore2.textContent = `${this.levelScores[1]} 分`;
-    this.summaryScore3.textContent = `${this.levelScores[2]} 分`;
-
-    // 啟動彩帶紙花效果
-    this.launchConfetti();
-  }
-
-  launchConfetti() {
-    const canvas = this.confettiCanvas;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    canvas.width = canvas.parentElement.clientWidth || 800;
-    canvas.height = canvas.parentElement.clientHeight || 600;
-
-    const pieces = [];
-    const colors = ['#FF6B6B', '#FFD93D', '#6BCB77', '#4D96FF', '#9D4EDD', '#FFA07A'];
-
-    for (let i = 0; i < 90; i++) {
-      pieces.push({
-        x: Math.random() * canvas.width,
-        y: Math.random() * -canvas.height,
-        size: Math.random() * 8 + 4,
-        color: colors[Math.floor(Math.random() * colors.length)],
-        velY: Math.random() * 3 + 2,
-        velX: Math.random() * 2 - 1,
-        rot: Math.random() * 360,
-        rotSpeed: Math.random() * 8 - 4
-      });
-    }
-
-    let frames = 0;
-    const render = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      pieces.forEach(p => {
-        p.y += p.velY;
-        p.x += p.velX;
-        p.rot += p.rotSpeed;
-
+    draw(ctx) {
+      this.particles.forEach((p) => {
         ctx.save();
+        ctx.globalAlpha = p.alpha;
         ctx.translate(p.x, p.y);
-        ctx.rotate((p.rot * Math.PI) / 180);
+        ctx.rotate((p.rotation * Math.PI) / 180);
         ctx.fillStyle = p.color;
-        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 1.4);
-        ctx.restore();
 
-        if (p.y > canvas.height) {
-          p.y = -10;
-          p.x = Math.random() * canvas.width;
+        if (p.type === "rect") {
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        } else if (p.type === "star") {
+          ctx.beginPath();
+          for (let s = 0; s < 5; s++) {
+            ctx.lineTo(
+              Math.cos(((18 + s * 72) * Math.PI) / 180) * p.size,
+              -Math.sin(((18 + s * 72) * Math.PI) / 180) * p.size
+            );
+            ctx.lineTo(
+              Math.cos(((54 + s * 72) * Math.PI) / 180) * (p.size / 2),
+              -Math.sin(((54 + s * 72) * Math.PI) / 180) * (p.size / 2)
+            );
+          }
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          // spark
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+    }
+
+    clear() {
+      this.particles = [];
+    }
+  }
+
+  /* ==========================================================================
+     四、 主遊戲控制類別
+     ========================================================================== */
+  class HomeRunGame {
+    constructor() {
+      this.sound = new SoundManager();
+      this.particles = new ParticleSystem();
+
+      // 遊戲狀態與關卡進度
+      this.currentLevelIndex = 0; // 0, 1, 2
+      this.pendingLevelIndex = 0;
+      this.chancesLeft = 3;
+      this.angle = 45; // 擊球角度 15° ~ 75°
+      this.power = 75; // 擊球力道 40% ~ 100%
+
+      // 揮棒與球飛行狀態
+      this.isSwinging = false;
+      this.swingPhase = 0; // 0: 準備, 1: 揮擊中, 2: 慶祝, 3: 失敗懊惱
+      this.batterAnimTimer = 0;
+      this.flightActive = false;
+      this.flightStartTime = 0;
+      this.ballPath = []; // 歷史軌跡紀錄
+      this.ball = {
+        x: 0,
+        y: PHYSICS.y0,
+        vx: 0,
+        vy: 0,
+        landed: false,
+        hitWall: false,
+        isHomeRun: false,
+      };
+
+      // 判定結果暫存
+      this.lastResult = null; // { type: 'HOMERUN' | 'SHORT' | 'LOW' | 'HIGH_SHORT', msg: '' }
+
+      // 畫面元素綁定
+      this.canvas = document.getElementById("game-canvas");
+      this.ctx = this.canvas.getContext("2d");
+
+      // UI 元素
+      this.levelNumEl = document.getElementById("hud-level-num");
+      this.levelNameEl = document.getElementById("hud-level-name");
+      this.chancesContainerEl = document.getElementById("hud-chances");
+      this.soundToggleBtn = document.getElementById("sound-toggle-btn");
+      this.soundIconEl = document.getElementById("sound-icon");
+      this.levelBannerEl = document.getElementById("level-banner");
+
+      this.angleSlider = document.getElementById("angle-slider");
+      this.angleValEl = document.getElementById("angle-val");
+      this.powerSlider = document.getElementById("power-slider");
+      this.powerValEl = document.getElementById("power-val");
+      this.swingBtn = document.getElementById("swing-btn");
+
+      this.toastEl = document.getElementById("toast-notice");
+      this.toastMsgEl = document.getElementById("toast-message");
+      this.homerunBannerEl = document.getElementById("homerun-banner");
+
+      // 遮罩彈窗
+      this.startScreen = document.getElementById("start-screen");
+      this.startBtn = document.getElementById("start-btn");
+
+      // 知識決策彈窗相關
+      this.decisionScreen = document.getElementById("decision-screen");
+      this.decisionBadge = document.getElementById("decision-badge");
+      this.decisionTitle = document.getElementById("decision-title");
+      this.decisionContext = document.getElementById("decision-context");
+      this.optBtnA = document.getElementById("opt-btn-a");
+      this.optBtnB = document.getElementById("opt-btn-b");
+      this.optTextA = document.getElementById("opt-text-a");
+      this.optTextB = document.getElementById("opt-text-b");
+      this.decisionFeedback = document.getElementById("decision-feedback");
+      this.feedbackResultTitle = document.getElementById("feedback-result-title");
+      this.feedbackKnowledgeText = document.getElementById("feedback-knowledge-text");
+      this.decisionStartActionBtn = document.getElementById("decision-start-action-btn");
+
+      // 過關與失敗彈窗
+      this.levelClearScreen = document.getElementById("level-clear-screen");
+      this.levelClearTitle = document.getElementById("level-clear-title");
+      this.levelClearMsg = document.getElementById("level-clear-msg");
+      this.levelClearKnowledge = document.getElementById("level-clear-knowledge");
+      this.nextLevelBtn = document.getElementById("next-level-btn");
+
+      this.levelFailScreen = document.getElementById("level-fail-screen");
+      this.levelFailHint = document.getElementById("level-fail-hint");
+      this.retryBtn = document.getElementById("retry-btn");
+      this.failHomeBtn = document.getElementById("fail-home-btn");
+
+      this.championScreen = document.getElementById("champion-screen");
+      this.championRestartBtn = document.getElementById("champion-restart-btn");
+      this.championHomeBtn = document.getElementById("champion-home-btn");
+
+      // 雲朵裝飾
+      this.clouds = [
+        { x: 120, y: 70, s: 0.9, spd: 0.2 },
+        { x: 480, y: 110, s: 1.2, spd: 0.25 },
+        { x: 890, y: 60, s: 0.8, spd: 0.18 },
+        { x: 1180, y: 130, s: 1.0, spd: 0.22 },
+      ];
+
+      // 觀眾小人隨機擺動相位
+      this.audienceCount = 38;
+      this.audienceOffsets = Array.from({ length: this.audienceCount }, () => Math.random() * Math.PI * 2);
+
+      this.initEvents();
+      this.resizeCanvas();
+      window.addEventListener("resize", () => this.resizeCanvas());
+
+      // 啟動主繪圖迴圈
+      this.lastFrameTime = performance.now();
+      requestAnimationFrame((t) => this.loop(t));
+    }
+
+    // 事件監聽與綁定
+    initEvents() {
+      // 點擊開始挑戰：先進入第一關的「球團總管決策室」
+      this.startBtn.addEventListener("click", () => {
+        this.sound.init();
+        this.sound.playClick();
+        this.hideAllOverlays();
+        this.showDecisionModal(0);
+      });
+
+      // 知識決策選項點擊（A 或 B）
+      this.optBtnA.addEventListener("click", () => this.handleDecisionChoice("A"));
+      this.optBtnB.addEventListener("click", () => this.handleDecisionChoice("B"));
+
+      // 決策完成後「上場揮棒！印證改建成果」按鈕
+      this.decisionStartActionBtn.addEventListener("click", () => {
+        this.sound.playClick();
+        this.hideAllOverlays();
+        this.startLevel(this.pendingLevelIndex);
+      });
+
+      // 角度滑桿即時連動
+      this.angleSlider.addEventListener("input", (e) => {
+        this.angle = parseInt(e.target.value, 10);
+        this.angleValEl.textContent = `${this.angle}°`;
+      });
+
+      // 力道滑桿即時連動
+      this.powerSlider.addEventListener("input", (e) => {
+        this.power = parseInt(e.target.value, 10);
+        this.powerValEl.textContent = `${this.power}%`;
+        this.updatePowerTrackStyle();
+      });
+
+      // 揮棒按鈕
+      this.swingBtn.addEventListener("click", () => {
+        this.handleSwingAction();
+      });
+
+      // 音效切換按鈕
+      this.soundToggleBtn.addEventListener("click", () => {
+        this.sound.init();
+        const enabled = this.sound.toggle();
+        this.soundIconEl.textContent = enabled ? "🔊" : "🔇";
+        if (enabled) this.sound.playClick();
+      });
+
+      // 關卡過關「進入下一座球場」按鈕
+      this.nextLevelBtn.addEventListener("click", () => {
+        this.sound.playClick();
+        this.hideAllOverlays();
+        if (this.currentLevelIndex + 1 < LEVELS.length) {
+          // 進入下一關的知識決策
+          this.showDecisionModal(this.currentLevelIndex + 1);
+        } else {
+          this.showChampionScreen();
         }
       });
 
-      frames++;
-      if (frames < 360) {
-        requestAnimationFrame(render);
-      } else {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-      }
-    };
-    requestAnimationFrame(render);
-  }
-}
+      // 挑戰失敗「重新挑戰本關」按鈕（直接重試，不重做題目）
+      this.retryBtn.addEventListener("click", () => {
+        this.sound.playClick();
+        this.hideAllOverlays();
+        this.startLevel(this.currentLevelIndex);
+      });
 
-// =============================================================================
-// 六、 啟動遊戲實例
-// =============================================================================
-window.addEventListener('DOMContentLoaded', () => {
-  window.game = new ChronotypeAdventure();
-});
+      // 挑戰失敗「返回首頁」按鈕
+      this.failHomeBtn.addEventListener("click", () => {
+        this.sound.playClick();
+        this.hideAllOverlays();
+        this.showStartScreen();
+      });
+
+      // 冠軍「再次挑戰」按鈕（重頭開始）
+      this.championRestartBtn.addEventListener("click", () => {
+        this.sound.playClick();
+        this.hideAllOverlays();
+        this.showDecisionModal(0);
+      });
+
+      // 冠軍「返回首頁」按鈕
+      this.championHomeBtn.addEventListener("click", () => {
+        this.sound.playClick();
+        this.hideAllOverlays();
+        this.showStartScreen();
+      });
+
+      // 預設更新一次力道顏色條
+      this.updatePowerTrackStyle();
+    }
+
+    // 顯示知識決策室彈窗
+    showDecisionModal(levelIndex) {
+      this.pendingLevelIndex = levelIndex;
+      const level = LEVELS[levelIndex];
+      const d = level.decision;
+
+      this.decisionBadge.textContent = d.badge;
+      this.decisionTitle.textContent = d.title;
+      this.decisionContext.textContent = d.context;
+      this.optTextA.textContent = d.optA;
+      this.optTextB.textContent = d.optB;
+
+      // 重設按鈕樣式
+      this.optBtnA.className = "decision-opt-btn";
+      this.optBtnB.className = "decision-opt-btn";
+      this.optBtnA.disabled = false;
+      this.optBtnB.disabled = false;
+      this.decisionFeedback.style.display = "none";
+
+      this.decisionScreen.classList.add("active");
+    }
+
+    // 處理總管決策選擇
+    handleDecisionChoice(choice) {
+      this.sound.playClick();
+      const level = LEVELS[this.pendingLevelIndex];
+      const d = level.decision;
+
+      // 停用按鈕防止重複點選
+      this.optBtnA.disabled = true;
+      this.optBtnB.disabled = true;
+
+      const isCorrect = choice === d.correctChoice;
+
+      if (choice === "A") {
+        this.optBtnA.classList.add(isCorrect ? "correct-choice" : "wrong-choice");
+      } else {
+        this.optBtnB.classList.add(isCorrect ? "correct-choice" : "wrong-choice");
+      }
+
+      // 展開決策解析
+      this.feedbackResultTitle.textContent = isCorrect ? d.correctFeedback : d.wrongFeedback;
+      this.feedbackKnowledgeText.textContent = d.knowledgeText;
+      this.decisionFeedback.style.display = "block";
+    }
+
+    // 更新力道滑桿背景漸層色彩
+    updatePowerTrackStyle() {
+      this.powerSlider.style.background = `linear-gradient(to right, #4caf50 0%, #fbc02d 50%, #f44336 100%)`;
+    }
+
+    // Canvas 邏輯解析度維持 1280x720，高 DPI 銳利繪製
+    resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      this.canvas.width = 1280 * dpr;
+      this.canvas.height = 720 * dpr;
+      this.ctx.resetTransform();
+      this.ctx.scale(dpr, dpr);
+    }
+
+    // 關卡實戰初始化
+    startLevel(index) {
+      this.currentLevelIndex = index;
+      this.chancesLeft = 3;
+      this.isSwinging = false;
+      this.swingPhase = 0;
+      this.flightActive = false;
+      this.ballPath = [];
+      this.particles.clear();
+      this.hideToast();
+      this.homerunBannerEl.classList.remove("active");
+
+      const level = LEVELS[this.currentLevelIndex];
+      this.levelNumEl.textContent = `${level.id}／${LEVELS.length}`;
+      this.levelNameEl.textContent = `${level.team} ${level.name}`;
+      this.levelBannerEl.textContent = `第 ${level.id} 關：${level.team} ${level.name}（圍牆高：${level.height} 公尺，距離：${level.distance} 公尺）- ${level.tip}`;
+
+      this.updateChancesHUD();
+      this.enableControls(true);
+
+      // 重設球位置到擊球點
+      this.ball.x = 0;
+      this.ball.y = PHYSICS.y0;
+      this.ball.vx = 0;
+      this.ball.vy = 0;
+      this.ball.landed = false;
+      this.ball.hitWall = false;
+      this.ball.isHomeRun = false;
+    }
+
+    // 更新剩餘揮棒次數圖示
+    updateChancesHUD() {
+      this.chancesContainerEl.innerHTML = "";
+      for (let i = 0; i < 3; i++) {
+        const ball = document.createElement("div");
+        ball.className = "ball-chance" + (i >= this.chancesLeft ? " used" : "");
+        this.chancesContainerEl.appendChild(ball);
+      }
+    }
+
+    // 啟用或鎖定控制元件（避免揮棒動畫中重複點擊）
+    enableControls(enable) {
+      this.swingBtn.disabled = !enable;
+      this.angleSlider.disabled = !enable;
+      this.powerSlider.disabled = !enable;
+    }
+
+    // 執行揮棒動作
+    handleSwingAction() {
+      if (this.isSwinging || this.chancesLeft <= 0) return;
+      this.sound.init();
+
+      // 1. 扣除揮棒次數
+      this.chancesLeft--;
+      this.updateChancesHUD();
+
+      // 2. 停用操作控制項
+      this.enableControls(false);
+      this.isSwinging = true;
+      this.swingPhase = 1; // 揮棒中
+      this.batterAnimTimer = 0;
+      this.ballPath = [];
+      this.hideToast();
+
+      // 3. 播放揮棒音效
+      this.sound.playSwing();
+
+      // 4. 計算初速度與物理軌跡
+      const v = (this.power / 100.0) * PHYSICS.vScale;
+      const rad = (this.angle * Math.PI) / 180.0;
+      const vx = v * Math.cos(rad);
+      const vy = v * Math.sin(rad);
+
+      // 模擬整個飛行過程並事先算出判定結果
+      this.lastResult = this.calculatePhysicsResult(vx, vy);
+
+      // 揮棒延遲約 180ms 後正中球心擊出
+      setTimeout(() => {
+        this.sound.playHit();
+        const pX = PHYSICS.originX;
+        const pY = PHYSICS.groundY - PHYSICS.y0 * PHYSICS.scale;
+        this.particles.sparkHit(pX, pY, 25);
+
+        // 啟動球的飛行動畫
+        this.flightActive = true;
+        this.flightStartTime = performance.now();
+        this.ball.x = 0;
+        this.ball.y = PHYSICS.y0;
+        this.ball.vx = vx;
+        this.ball.vy = vy;
+        this.ball.landed = false;
+        this.ball.hitWall = false;
+      }, 180);
+    }
+
+    // 依據物理公式精確計算挑戰結果與提示訊息
+    calculatePhysicsResult(vx, vy) {
+      const level = LEVELS[this.currentLevelIndex];
+      const D = level.distance;
+      const H = level.height;
+      const g = PHYSICS.g;
+      const y0 = PHYSICS.y0;
+      const r = PHYSICS.ballRadius;
+
+      // 落地時間：y(t) = y0 + vy*t - 0.5*g*t^2 = 0
+      const disc = vy * vy + 2 * g * y0;
+      const tLand = (vy + Math.sqrt(disc)) / g;
+      const xLand = vx * tLand;
+
+      // 頂點高度與頂點時間
+      const yApex = y0 + (vy * vy) / (2 * g);
+
+      // 判斷是否能達到牆面
+      if (xLand < D) {
+        // 尚未抵達牆面即落地
+        if (this.angle >= 55) {
+          return {
+            type: "HIGH_SHORT",
+            tLand: tLand,
+            xLand: xLand,
+            msg: "這顆球飛得很高！試著降低一點角度，看看會不會飛得更遠！",
+          };
+        } else {
+          return {
+            type: "SHORT",
+            tLand: tLand,
+            xLand: xLand,
+            msg: "差一點就到圍牆了！試著增加力道，或調整角度！",
+          };
+        }
+      }
+
+      // 能抵達全壘打牆水平位置 x = D
+      const tWall = D / vx;
+      const yWall = y0 + vy * tWall - 0.5 * g * tWall * tWall;
+
+      if (yWall - r > H) {
+        // 成功飛越全壘打牆
+        return {
+          type: "HOMERUN",
+          tLand: tLand,
+          xLand: xLand,
+          tWall: tWall,
+          yWall: yWall,
+          msg: level.successMsg,
+        };
+      } else {
+        // 抵達牆面時高度不足，撞在牆上
+        return {
+          type: "LOW",
+          tWall: tWall,
+          yWall: Math.max(0, yWall),
+          msg: "球飛得很遠，但高度不夠！試試調高擊球角度！",
+        };
+      }
+    }
+
+    // 棒球飛行結束後的結算處理
+    onFlightCompleted() {
+      this.flightActive = false;
+
+      if (this.lastResult.type === "HOMERUN") {
+        // 成功擊出全壘打！
+        this.swingPhase = 2; // 慶祝姿勢
+        this.sound.playHomeRun();
+        this.homerunBannerEl.classList.add("active");
+
+        // 全螢幕爆發彩帶
+        this.particles.explodeConfetti(640, 260, 160);
+
+        setTimeout(() => {
+          this.showLevelClearScreen();
+        }, 1800);
+      } else {
+        // 挑戰未成功
+        this.swingPhase = 3; // 懊惱姿勢
+
+        if (this.chancesLeft > 0) {
+          // 仍有機會：顯示氣泡提示，並重新啟用按鈕
+          this.sound.playFail();
+          this.showToast(this.lastResult.msg);
+          setTimeout(() => {
+            this.isSwinging = false;
+            this.swingPhase = 0;
+            this.enableControls(true);
+          }, 1200);
+        } else {
+          // 3 次機會用盡：判定關卡挑戰失敗
+          this.sound.playFail();
+          setTimeout(() => {
+            this.showLevelFailScreen(this.lastResult.msg);
+          }, 1000);
+        }
+      }
+    }
+
+    // 彈出短暫非阻塞提示
+    showToast(msg) {
+      this.toastMsgEl.textContent = msg;
+      this.toastEl.classList.add("show");
+    }
+
+    hideToast() {
+      this.toastEl.classList.remove("show");
+    }
+
+    // 顯示關卡成功結算畫面
+    showLevelClearScreen() {
+      const level = LEVELS[this.currentLevelIndex];
+      this.levelClearTitle.textContent = `第 ${level.id} 關挑戰成功！`;
+      this.levelClearMsg.textContent = level.successMsg;
+      this.levelClearKnowledge.textContent = level.summaryKnowledge;
+      this.levelClearScreen.classList.add("active");
+    }
+
+    // 顯示關卡失敗結算畫面
+    showLevelFailScreen(hint) {
+      this.levelFailHint.textContent = `💡 提示：${hint}`;
+      this.levelFailScreen.classList.add("active");
+    }
+
+    // 顯示最終冠軍畫面
+    showChampionScreen() {
+      this.sound.playChampion();
+      this.particles.explodeConfetti(640, 200, 200);
+      this.championScreen.classList.add("active");
+    }
+
+    // 顯示首頁
+    showStartScreen() {
+      this.startScreen.classList.add("active");
+    }
+
+    // 隱藏所有彈窗
+    hideAllOverlays() {
+      const overlays = document.querySelectorAll(".overlay-screen");
+      overlays.forEach((el) => el.classList.remove("active"));
+    }
+
+    /* ==========================================================================
+       五、 主循環動畫更新與繪製
+       ========================================================================== */
+    loop(currentTime) {
+      const dt = Math.min(0.05, (currentTime - this.lastFrameTime) / 1000.0);
+      this.lastFrameTime = currentTime;
+
+      this.update(dt, currentTime);
+      this.draw();
+
+      requestAnimationFrame((t) => this.loop(t));
+    }
+
+    update(dt, currentTime) {
+      // 1. 雲朵移動
+      this.clouds.forEach((c) => {
+        c.x += c.spd;
+        if (c.x > 1350) c.x = -150;
+      });
+
+      // 2. 揮棒計時更新
+      if (this.swingPhase === 1) {
+        this.batterAnimTimer += dt;
+      }
+
+      // 3. 棒球飛行更新
+      if (this.flightActive) {
+        const elapsed = (currentTime - this.flightStartTime) / 1000.0;
+        const res = this.lastResult;
+        const level = LEVELS[this.currentLevelIndex];
+        const g = PHYSICS.g;
+
+        if (res.type === "HOMERUN") {
+          // 全壘打：越過牆面，飛行時間至 tLand 後落地
+          if (elapsed >= res.tLand) {
+            this.ball.x = res.xLand;
+            this.ball.y = 0;
+            this.ball.landed = true;
+            this.onFlightCompleted();
+          } else {
+            this.ball.x = this.ball.vx * elapsed;
+            this.ball.y = PHYSICS.y0 + this.ball.vy * elapsed - 0.5 * g * elapsed * elapsed;
+          }
+        } else if (res.type === "LOW") {
+          // 高度不足：抵達牆面時撞牆
+          if (elapsed >= res.tWall) {
+            if (!this.ball.hitWall) {
+              this.ball.hitWall = true;
+              this.sound.playWallHit();
+              const pX = PHYSICS.originX + level.distance * PHYSICS.scale;
+              const pY = PHYSICS.groundY - res.yWall * PHYSICS.scale;
+              this.particles.sparkHit(pX, pY, 18);
+            }
+            // 撞牆後沿著牆面下落
+            const dropTime = elapsed - res.tWall;
+            this.ball.x = level.distance;
+            this.ball.y = Math.max(0, res.yWall - 0.5 * g * dropTime * dropTime * 4);
+            if (this.ball.y <= 0) {
+              this.ball.landed = true;
+              this.onFlightCompleted();
+            }
+          } else {
+            this.ball.x = this.ball.vx * elapsed;
+            this.ball.y = PHYSICS.y0 + this.ball.vy * elapsed - 0.5 * g * elapsed * elapsed;
+          }
+        } else {
+          // 距離不足 (SHORT / HIGH_SHORT)：在牆前落地
+          if (elapsed >= res.tLand) {
+            this.ball.x = res.xLand;
+            this.ball.y = 0;
+            this.ball.landed = true;
+            this.onFlightCompleted();
+          } else {
+            this.ball.x = this.ball.vx * elapsed;
+            this.ball.y = PHYSICS.y0 + this.ball.vy * elapsed - 0.5 * g * elapsed * elapsed;
+          }
+        }
+
+        // 記錄軌跡點
+        this.ballPath.push({
+          px: PHYSICS.originX + this.ball.x * PHYSICS.scale,
+          py: PHYSICS.groundY - this.ball.y * PHYSICS.scale,
+        });
+      }
+
+      // 4. 粒子更新
+      this.particles.update();
+    }
+
+    /* ==========================================================================
+       六、 Canvas 畫面繪製細節（日系精緻 Q 版棒球風格）
+       ========================================================================== */
+    draw() {
+      const ctx = this.ctx;
+      const level = LEVELS[this.currentLevelIndex];
+
+      // 1. 天空漸層背景
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, PHYSICS.groundY);
+      skyGrad.addColorStop(0, level.skyColor[0]);
+      skyGrad.addColorStop(1, level.skyColor[1]);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, 1280, 720);
+
+      // 2. 若是第 3 關（高原庫爾斯球場），背景繪製落磯山脈雪山群峰
+      if (level.id === 3) {
+        this.drawMountainRange(ctx);
+      }
+
+      // 3. 雲朵繪製
+      this.drawClouds(ctx);
+
+      // 4. 觀眾看台與觀眾小人
+      this.drawAudienceStand(ctx);
+
+      // 5. 球場草皮與內野打擊區紅土
+      this.drawField(ctx);
+
+      // 6. 外野全壘打牆（視覺比例精準呈現三關差異）
+      this.drawOutfieldWall(ctx, level);
+
+      // 7. 瞄準方向指示虛線（未揮棒時）
+      if (!this.isSwinging) {
+        this.drawAimGuide(ctx);
+      }
+
+      // 8. Q 版可愛棒球小選手
+      this.drawBatter(ctx);
+
+      // 9. 棒球飛行軌跡
+      this.drawBallPath(ctx);
+
+      // 10. 棒球本體與立體投影
+      this.drawBall(ctx);
+
+      // 11. 粒子特效（彩帶、火花）
+      this.particles.draw(ctx);
+    }
+
+    // 繪製落磯山脈遠景群峰（第 3 關專屬高山氛圍）
+    drawMountainRange(ctx) {
+      ctx.save();
+      // 遠山山脊
+      ctx.fillStyle = "rgba(120, 80, 160, 0.4)";
+      ctx.beginPath();
+      ctx.moveTo(0, 360);
+      ctx.lineTo(160, 240);
+      ctx.lineTo(340, 310);
+      ctx.lineTo(580, 210);
+      ctx.lineTo(820, 290);
+      ctx.lineTo(1080, 190);
+      ctx.lineTo(1280, 280);
+      ctx.lineTo(1280, 440);
+      ctx.lineTo(0, 440);
+      ctx.closePath();
+      ctx.fill();
+
+      // 近山山脊
+      ctx.fillStyle = "rgba(90, 50, 130, 0.5)";
+      ctx.beginPath();
+      ctx.moveTo(0, 380);
+      ctx.lineTo(240, 270);
+      ctx.lineTo(460, 340);
+      ctx.lineTo(720, 250);
+      ctx.lineTo(960, 330);
+      ctx.lineTo(1200, 260);
+      ctx.lineTo(1280, 340);
+      ctx.lineTo(1280, 440);
+      ctx.lineTo(0, 440);
+      ctx.closePath();
+      ctx.fill();
+
+      // 雪白山頭
+      ctx.fillStyle = "#ffffff";
+      const peaks = [
+        [580, 210, 50],
+        [1080, 190, 45],
+        [720, 250, 40],
+      ];
+      peaks.forEach(([px, py, sz]) => {
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px - sz, py + sz);
+        ctx.lineTo(px + sz, py + sz);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      ctx.restore();
+    }
+
+    // 繪製多層次立體蓬鬆白雲
+    drawClouds(ctx) {
+      ctx.save();
+      this.clouds.forEach((c) => {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, 30 * c.s, 0, Math.PI * 2);
+        ctx.arc(c.x + 25 * c.s, c.y - 12 * c.s, 38 * c.s, 0, Math.PI * 2);
+        ctx.arc(c.x + 55 * c.s, c.y, 28 * c.s, 0, Math.PI * 2);
+        ctx.arc(c.x + 20 * c.s, c.y + 10 * c.s, 24 * c.s, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    // 繪製遠景觀眾看台與熱情觀眾
+    drawAudienceStand(ctx) {
+      ctx.save();
+      const standTopY = 320;
+      const standBottomY = 440;
+
+      // 看台斜坡本體
+      const standGrad = ctx.createLinearGradient(0, standTopY, 0, standBottomY);
+      standGrad.addColorStop(0, "#78909c");
+      standGrad.addColorStop(1, "#cfd8dc");
+      ctx.fillStyle = standGrad;
+      ctx.fillRect(0, standTopY, 1280, standBottomY - standTopY);
+
+      // 看台橫條階梯
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
+      ctx.lineWidth = 3;
+      for (let y = standTopY + 25; y < standBottomY; y += 30) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(1280, y);
+        ctx.stroke();
+      }
+
+      // 觀眾小人（彩色小頭與擺動加油棒）
+      const colors = ["#e53935", "#1e88e5", "#fdd835", "#43a047", "#8e24aa", "#fb8c00"];
+      for (let i = 0; i < this.audienceCount; i++) {
+        const x = 30 + i * 33;
+        const row = i % 3;
+        const baseY = standTopY + 20 + row * 32;
+        const bob = Math.sin(performance.now() * 0.004 + this.audienceOffsets[i]) * 3;
+        const col = colors[i % colors.length];
+
+        // 身體
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(x, baseY + bob, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 頭盔或帽子
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(x, baseY + bob - 3, 5, 0, Math.PI, true);
+        ctx.fill();
+
+        // 揮舞的小加油旗
+        if (i % 4 === 0) {
+          ctx.strokeStyle = "#ffeb3b";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x + 6, baseY + bob);
+          ctx.lineTo(x + 12, baseY + bob - 14);
+          ctx.stroke();
+
+          ctx.fillStyle = "#e53935";
+          ctx.beginPath();
+          ctx.moveTo(x + 12, baseY + bob - 14);
+          ctx.lineTo(x + 22, baseY + bob - 10);
+          ctx.lineTo(x + 12, baseY + bob - 6);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 繪製草坪與內野打擊紅土
+    drawField(ctx) {
+      ctx.save();
+      const groundY = PHYSICS.groundY;
+
+      // 1. 草皮條紋（深淺綠交替）
+      ctx.fillStyle = "#43a047";
+      ctx.fillRect(0, 440, 1280, 280);
+
+      ctx.fillStyle = "rgba(76, 175, 80, 0.4)";
+      for (let x = 0; x < 1280; x += 90) {
+        ctx.fillRect(x, 440, 45, 280);
+      }
+
+      // 2. 本壘板打擊區紅土橢圓
+      ctx.fillStyle = "#bcaaa4";
+      ctx.beginPath();
+      ctx.ellipse(PHYSICS.originX - 10, groundY + 10, 80, 36, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 打擊白線方框
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(PHYSICS.originX - 60, groundY - 14, 50, 44);
+
+      // 本壘板五邊形
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      const hx = PHYSICS.originX + 8;
+      const hy = groundY;
+      ctx.moveTo(hx, hy);
+      ctx.lineTo(hx + 14, hy);
+      ctx.lineTo(hx + 14, hy + 10);
+      ctx.lineTo(hx + 7, hy + 18);
+      ctx.lineTo(hx, hy + 10);
+      ctx.closePath();
+      ctx.fill();
+
+      // 草地邊界線
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(hx + 7, hy);
+      ctx.lineTo(1280, hy - 40);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // 繪製全壘打牆（視覺比例鮮明、包含全壘打黃線與真實球場標記）
+    drawOutfieldWall(ctx, level) {
+      ctx.save();
+      const wallPixelX = PHYSICS.originX + level.distance * PHYSICS.scale;
+      const wallPixelH = level.height * PHYSICS.scale;
+      const wallTopPixelY = PHYSICS.groundY - wallPixelH;
+      const wallWidth = 26;
+
+      // 牆本體
+      ctx.fillStyle = level.wallColor;
+      ctx.fillRect(wallPixelX, wallTopPixelY, wallWidth, wallPixelH);
+
+      // 牆面立體邊線
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(wallPixelX, wallTopPixelY, wallWidth, wallPixelH);
+
+      // 牆頂亮黃色全壘打頂線（Home Run Line）
+      ctx.fillStyle = level.wallTopColor;
+      ctx.fillRect(wallPixelX - 2, wallTopPixelY - 5, wallWidth + 4, 7);
+
+      // 距離標誌牌（例如：75 公尺 或 105 公尺）
+      ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+      ctx.fillRect(wallPixelX - 24, PHYSICS.groundY - 36, 76, 24);
+      ctx.fillStyle = "#ffeb3b";
+      ctx.font = "bold 13px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(`${level.distance} 公尺`, wallPixelX + 13, PHYSICS.groundY - 20);
+
+      // 特殊球場標牌
+      if (level.id === 2) {
+        // 紅襪隊綠色怪物 Green Monster 招牌標籤
+        ctx.fillStyle = "rgba(27, 94, 32, 0.95)";
+        ctx.fillRect(wallPixelX - 38, wallTopPixelY + 12, 102, 44);
+        ctx.fillStyle = "#ffeb3b";
+        ctx.font = "bold 11px system-ui";
+        ctx.fillText("GREEN MONSTER", wallPixelX + 13, wallTopPixelY + 28);
+        ctx.fillText("高牆 11 公尺", wallPixelX + 13, wallTopPixelY + 44);
+      } else if (level.id === 1) {
+        // 大都會隊 Citi Field 標牌
+        ctx.fillStyle = "rgba(0, 45, 114, 0.9)";
+        ctx.fillRect(wallPixelX - 28, wallTopPixelY - 32, 82, 22);
+        ctx.fillStyle = "#ff9800";
+        ctx.font = "bold 11px system-ui";
+        ctx.fillText("CITI FIELD", wallPixelX + 13, wallTopPixelY - 17);
+      } else if (level.id === 3) {
+        // 落磯隊 Coors Field 標牌
+        ctx.fillStyle = "rgba(51, 0, 102, 0.9)";
+        ctx.fillRect(wallPixelX - 28, wallTopPixelY - 32, 82, 22);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 11px system-ui";
+        ctx.fillText("COORS FIELD", wallPixelX + 13, wallTopPixelY - 17);
+      }
+
+      ctx.restore();
+    }
+
+    // 繪製擊球瞄準輔助虛線
+    drawAimGuide(ctx) {
+      ctx.save();
+      const rad = (this.angle * Math.PI) / 180.0;
+      const len = 90;
+      const startX = PHYSICS.originX - 10;
+      const startY = PHYSICS.groundY - PHYSICS.y0 * PHYSICS.scale - 12;
+      const endX = startX + Math.cos(rad) * len;
+      const endY = startY - Math.sin(rad) * len;
+
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = "rgba(255, 235, 59, 0.9)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+
+      // 瞄準箭頭頭部
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#ffca28";
+      ctx.beginPath();
+      ctx.arc(endX, endY, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 顯示角度文字浮水印
+      ctx.font = "bold 13px system-ui";
+      ctx.fillStyle = "#fff8e1";
+      ctx.fillText(`${this.angle}°`, endX + 10, endY - 4);
+
+      ctx.restore();
+    }
+
+    // 繪製 Q 版棒球選手（頭戴帽子、球衣、持棒、多狀態切換）
+    drawBatter(ctx) {
+      ctx.save();
+      const bx = PHYSICS.originX - 35;
+      const by = PHYSICS.groundY - 14;
+
+      // 呼吸律動浮動
+      const idleBob = Math.sin(performance.now() * 0.005) * 2;
+
+      // 1. 雙腳與鞋子
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#37474f";
+      ctx.lineWidth = 2;
+
+      // 左腳
+      ctx.fillRect(bx - 12, by - 12, 10, 16);
+      ctx.fillStyle = "#e53935";
+      ctx.fillRect(bx - 14, by + 4, 14, 6); // 球鞋
+
+      // 右腳
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(bx + 8, by - 12, 10, 16);
+      ctx.fillStyle = "#e53935";
+      ctx.fillRect(bx + 6, by + 4, 14, 6);
+
+      // 2. 身體（球衣）
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(bx - 16, by - 44 + idleBob, 36, 34, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // 球衣號碼條紋
+      ctx.strokeStyle = "#1e88e5";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(bx + 2, by - 40 + idleBob);
+      ctx.lineTo(bx + 2, by - 14 + idleBob);
+      ctx.stroke();
+
+      // 3. 頭部（Q 版大頭圓形）
+      ctx.fillStyle = "#ffe0b2"; // 膚色
+      ctx.beginPath();
+      ctx.arc(bx + 2, by - 60 + idleBob, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#37474f";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 臉部表情
+      ctx.fillStyle = "#37474f";
+      if (this.swingPhase === 2) {
+        // 慶祝大笑 ^_^
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(bx - 3, by - 60 + idleBob, 4, Math.PI, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(bx + 7, by - 60 + idleBob, 4, Math.PI, 0);
+        ctx.stroke();
+        // 微笑大嘴
+        ctx.fillStyle = "#d32f2f";
+        ctx.beginPath();
+        ctx.arc(bx + 2, by - 54 + idleBob, 5, 0, Math.PI);
+        ctx.fill();
+      } else if (this.swingPhase === 3) {
+        // 懊惱 >_<
+        ctx.fillText(">", bx - 7, by - 58 + idleBob);
+        ctx.fillText("<", bx + 3, by - 58 + idleBob);
+      } else {
+        // 專注眼神
+        ctx.beginPath();
+        ctx.arc(bx - 2, by - 60 + idleBob, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(bx + 8, by - 60 + idleBob, 3, 0, Math.PI * 2);
+        ctx.fill();
+        // 腮紅
+        ctx.fillStyle = "rgba(255, 138, 128, 0.6)";
+        ctx.beginPath();
+        ctx.arc(bx - 6, by - 54 + idleBob, 3, 0, Math.PI * 2);
+        ctx.arc(bx + 12, by - 54 + idleBob, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4. 棒球帽
+      ctx.fillStyle = "#1565c0";
+      ctx.beginPath();
+      ctx.arc(bx + 2, by - 64 + idleBob, 18, Math.PI, 0);
+      ctx.fill();
+
+      // 帽簷
+      ctx.fillStyle = "#0d47a1";
+      ctx.beginPath();
+      ctx.ellipse(bx + 12, by - 64 + idleBob, 14, 5, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 5. 木質球棒與雙手揮動
+      ctx.save();
+      ctx.translate(bx + 6, by - 36 + idleBob);
+
+      let batAngle = -0.6; // 預設斜後舉起
+      if (this.swingPhase === 1) {
+        // 揮棒中：0.35 秒內快速劃出一道圓弧
+        const prog = Math.min(1.0, this.batterAnimTimer / 0.35);
+        batAngle = -0.8 + prog * 2.2;
+      } else if (this.swingPhase === 2) {
+        // 慶祝時高舉球棒！
+        batAngle = -1.9;
+      }
+
+      ctx.rotate(batAngle);
+
+      // 球棒本體
+      ctx.fillStyle = "#d7ccc8";
+      ctx.fillRect(-3, -48, 7, 44);
+      ctx.fillStyle = "#8d6e63"; // 棒頭加粗
+      ctx.fillRect(-4, -48, 9, 20);
+      // 球棒握把布
+      ctx.fillStyle = "#3e2723";
+      ctx.fillRect(-2, -14, 5, 12);
+
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    // 繪製棒球飛行軌跡（淡藍色光芒軌跡帶）
+    drawBallPath(ctx) {
+      if (this.ballPath.length < 2) return;
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([4, 4]);
+
+      ctx.beginPath();
+      ctx.moveTo(this.ballPath[0].px, this.ballPath[0].py);
+      for (let i = 1; i < this.ballPath.length; i++) {
+        ctx.lineTo(this.ballPath[i].px, this.ballPath[i].py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 繪製棒球本體與地面陰影
+    drawBall(ctx) {
+      ctx.save();
+      const px = PHYSICS.originX + this.ball.x * PHYSICS.scale;
+      const py = PHYSICS.groundY - this.ball.y * PHYSICS.scale;
+      const groundShadowY = PHYSICS.groundY;
+
+      // 1. 地面投射陰影（高度越高陰影越淡越小）
+      const heightAboveGround = Math.max(0, this.ball.y);
+      const shadowAlpha = Math.max(0.08, 0.35 - heightAboveGround * 0.015);
+      const shadowSize = Math.max(3, 8 - heightAboveGround * 0.2);
+
+      ctx.fillStyle = `rgba(0, 0, 0, ${shadowAlpha})`;
+      ctx.beginPath();
+      ctx.ellipse(px, groundShadowY + 2, shadowSize * 1.5, shadowSize * 0.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. 棒球球體
+      const r = 7;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#e53935";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // 棒球紅色縫線弧度
+      ctx.beginPath();
+      ctx.arc(px - 2, py, 4, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(px + 2, py, 4, Math.PI / 2, -Math.PI / 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
+  // 視窗載入完成後啟動遊戲
+  window.addEventListener("DOMContentLoaded", () => {
+    window.gameInstance = new HomeRunGame();
+  });
+})();

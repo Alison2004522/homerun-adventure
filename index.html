@@ -3,460 +3,205 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>《生理時鐘大冒險》（Chronotype Adventure）</title>
-  <meta name="description" content="根據《晨型人 vs. 夜型人》設計的 2D 互動式時間規劃教育遊戲，探索生理時鐘、健康睡眠與生活節奏。">
-  <link rel="icon" type="image/svg+xml" href="assets/icons/clock.svg">
+  <title>《全壘打大作戰》（Home Run Adventure）</title>
+  <meta name="description" content="結合棒球知識、物理概念與策略闖關的教育遊戲 - 全壘打大作戰">
+  <link rel="icon" type="image/svg+xml" href="assets/images/baseball.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <!-- 遊戲主容器（橫向 16:9 自適應設計） -->
-  <div id="game-container">
+  <!-- 遊戲主容器（16:9 比例） -->
+  <div id="game-wrapper">
 
-    <!-- 頂部資訊 HUD 導航列 -->
+    <!-- 頂部資訊 HUD -->
     <header id="top-hud">
-      <div class="hud-left">
-        <div class="hud-chip" id="hud-level-chip">
-          <span class="chip-icon">🧭</span>
-          <span id="hud-level-tag">關卡 1／3</span>
-          <span id="hud-level-title" class="hud-title-text">晨光活力計畫</span>
-        </div>
-        <div class="hud-chip character-chip" id="hud-char-chip">
-          <img id="hud-char-avatar" src="assets/characters/inu.svg" alt="角色頭像" class="mini-avatar">
-          <span id="hud-char-name">Inu（晨型小狗）</span>
+      <div class="hud-group">
+        <div class="hud-badge">
+          <span>關卡：</span>
+          <span id="hud-level-num" class="level-number">1／3</span>
+          <span id="hud-level-name">大都會隊 Citi Field</span>
         </div>
       </div>
 
-      <div class="hud-center">
-        <!-- 精神能量即時模擬膠囊 -->
-        <div class="hud-chip stat-chip" id="hud-energy-chip" title="作息模擬精神值（遊戲示意，非醫學測量）">
-          <span class="stat-icon" id="hud-energy-icon">⭐</span>
-          <span class="stat-label">精神值：</span>
-          <div class="energy-mini-track">
-            <div id="hud-energy-bar" class="energy-mini-fill" style="width: 50%;"></div>
+      <div class="hud-group">
+        <div class="hud-badge">
+          <span>剩餘機會：</span>
+          <div id="hud-chances" class="chances-container">
+            <!-- 棒球機會由 JS 動態渲染 -->
           </div>
-          <span id="hud-energy-val" class="stat-value">50%</span>
         </div>
-        <!-- 睡眠時數即時統計膠囊（第 3 關或必要時動態更新） -->
-        <div class="hud-chip stat-chip" id="hud-sleep-chip" title="每日建議睡眠時數">
-          <span class="stat-icon">💤</span>
-          <span class="stat-label">睡眠：</span>
-          <span id="hud-sleep-hours" class="stat-value">9.5 小時</span>
-          <span id="hud-sleep-status" class="stat-status-badge status-good">充足</span>
-        </div>
-      </div>
-
-      <div class="hud-right">
-        <button id="btn-sound-toggle" class="hud-icon-btn" title="開關音效" aria-label="開關音效">
+        <button id="sound-toggle-btn" class="icon-btn" title="開關音效" aria-label="開關音效">
           <span id="sound-icon">🔊</span>
-        </button>
-        <button id="btn-reset-level" class="hud-icon-btn reset-btn" title="重新安排此關時間表" aria-label="重新安排此關時間表">
-          <span>🔄</span>
-          <span class="btn-text">重設</span>
         </button>
       </div>
     </header>
 
-    <!-- 浮動提示氣泡（非阻塞提示） -->
-    <div id="toast-toast" class="toast-hidden" role="alert" aria-live="polite">
-      <span class="toast-icon">💡</span>
-      <span id="toast-text">把活動放進適合的時間格吧！</span>
+    <!-- 關卡提示橫幅浮條 -->
+    <div id="level-banner">大都會隊主場改建：圍牆距離已縮短至 75 公尺，試著調整角度與力道，轟出全壘打吧！</div>
+
+    <!-- 揮棒失敗非阻塞短暫提示浮動氣泡 -->
+    <div id="toast-notice">
+      <span>💡</span>
+      <span id="toast-message">差一點就到圍牆了！試著增加力道，或調整角度！</span>
     </div>
 
-    <!-- 遊戲主體視窗區 -->
-    <main id="game-main">
+    <!-- 全壘打巨幅文字動畫 -->
+    <div id="homerun-banner">HOME RUN!</div>
 
-      <!-- ============================================== -->
-      <!-- 1. 遊戲開始畫面（Start Screen） -->
-      <!-- ============================================== -->
-      <section id="screen-start" class="game-screen active">
-        <!-- 日夜交錯背景裝飾 -->
-        <div class="start-bg-decor-left">
-          <span class="floating-item sun-deco">☀️</span>
-          <span class="floating-item cloud-deco c-1">☁️</span>
-          <span class="floating-item cloud-deco c-2">🌤️</span>
-          <span class="floating-item town-deco-day">🏡</span>
-        </div>
-        <div class="start-bg-decor-right">
-          <span class="floating-item moon-deco">🌙</span>
-          <span class="floating-item star-deco s-1">⭐</span>
-          <span class="floating-item star-deco s-2">✨</span>
-          <span class="floating-item star-deco s-3">🌟</span>
-          <span class="floating-item town-deco-night">🏠</span>
-        </div>
+    <!-- Canvas 遊戲主畫面（1280x720 邏輯畫布） -->
+    <canvas id="game-canvas"></canvas>
 
-        <div class="start-card">
-          <div class="start-badge-tag">⏰ 夢幻生理時鐘王國 ⏰</div>
-          <h1 class="main-game-title">《生理時鐘大冒險》</h1>
-          <div class="game-subtitle">一起探索晨型人與夜型人的生活節奏！</div>
-
-          <div class="start-hero-image">
-            <img src="assets/characters/trio.svg" alt="Inu, Usagi, Neko" class="hero-trio-img">
+    <!-- 底部操作控制面板 -->
+    <footer id="bottom-controls">
+      <div class="sliders-container">
+        <!-- 擊球角度滑桿 -->
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-title">⚾ 擊球角度</span>
+            <span id="angle-val" class="slider-val-badge">45°</span>
           </div>
-
-          <div class="start-story-box">
-            <p class="story-lead">
-              「太陽升起，有人精神百倍！<br>
-              月亮出現，有人卻才剛充滿活力！<br>
-              每個人的生理時鐘都不太一樣。<br>
-              你能幫助三位好朋友，找到適合自己的生活節奏嗎？」
-            </p>
-            <div class="story-hint-badge">
-              💡 只要完成時間規劃即可通關，不設分數限制，盡情探索不同作息安排！
-            </div>
-          </div>
-
-          <div class="start-actions">
-            <button id="btn-start-game" class="btn-primary-large pulse-btn">
-              <span>🚀 開始冒險！</span>
-            </button>
+          <div class="slider-row">
+            <span class="slider-label">低角度</span>
+            <input type="range" id="angle-slider" min="15" max="75" step="5" value="45" aria-label="調整擊球角度">
+            <span class="slider-label">高角度</span>
           </div>
         </div>
-      </section>
 
-      <!-- ============================================== -->
-      <!-- 2. 第一關與第二關：生活時間安排板（Schedule Board） -->
-      <!-- ============================================== -->
-      <section id="screen-schedule" class="game-screen">
-        <div class="level-scene-container" id="level-scene-wrap">
-
-          <!-- 關卡情境導言卡 -->
-          <div class="level-intro-card">
-            <div class="intro-avatar-box">
-              <img id="level-char-pic" src="assets/characters/inu.svg" alt="角色插畫" class="intro-char-img">
-            </div>
-            <div class="intro-content">
-              <div class="intro-meta">
-                <span class="badge-type" id="level-type-tag">🌅 晨型小狗</span>
-                <span class="intro-title" id="level-quest-title">第一關：晨光活力計畫</span>
-              </div>
-              <p class="intro-story-text" id="level-story-desc">
-                「Inu 是一隻喜歡早起的小狗！可是今天他的生活時間表被打亂了！你能幫他重新安排一天的生活嗎？」
-              </p>
-            </div>
-            <div class="intro-hint-tip">
-              <span>👉 拖曳卡片或點擊卡片後點擊時間格！</span>
-            </div>
+        <!-- 擊球力道滑桿 -->
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-title">⚡ 擊球力道</span>
+            <span id="power-val" class="slider-val-badge">75%</span>
           </div>
-
-          <!-- 主要互動工作區：左側活動卡片庫，右側每日生活時間表 -->
-          <div class="interactive-workspace">
-
-            <!-- 左側：待安排活動卡片托盤 -->
-            <div class="cards-tray-panel">
-              <div class="panel-header">
-                <span class="panel-title-icon">📦</span>
-                <h3 class="panel-title">待安排活動卡片</h3>
-                <span class="tray-counter" id="tray-count-tag">6 / 6 張</span>
-              </div>
-              <p class="tray-subtext">點擊卡片選取，或直接拖曳到時間格中：</p>
-              <div class="cards-pool" id="cards-pool">
-                <!-- 動態注入 6 張活動卡片 -->
-              </div>
-            </div>
-
-            <!-- 右側：每日生活計畫板（6 個時間格） -->
-            <div class="schedule-board-panel">
-              <div class="panel-header">
-                <span class="panel-title-icon">📅</span>
-                <h3 class="panel-title">每日生活計畫板</h3>
-                <span class="schedule-status-tag" id="schedule-fill-tag">已安排 0 / 6</span>
-              </div>
-
-              <!-- 時間格容器（六大時段） -->
-              <div class="time-slots-container" id="time-slots-container">
-                <!-- 動態注入 6 個時間槽位 -->
-              </div>
-
-              <!-- 檢查按鈕與過關導引 -->
-              <div class="schedule-actions-bar">
-                <div class="schedule-msg" id="schedule-check-hint">
-                  請將 6 張活動卡片全部安排進時間格喔！
-                </div>
-                <button id="btn-check-schedule" class="btn-check-main" disabled>
-                  <span>📋 檢查時間表！</span>
-                </button>
-              </div>
-            </div>
-
-          </div>
-
-        </div>
-      </section>
-
-      <!-- ============================================== -->
-      <!-- 3. 第三關：健康作息大挑戰（臥室環境與就寢時間） -->
-      <!-- ============================================== -->
-      <section id="screen-bedroom" class="game-screen">
-        <div class="bedroom-challenge-wrapper">
-
-          <!-- 關卡導言卡 -->
-          <div class="level-intro-card bedroom-intro">
-            <div class="intro-avatar-box duo-avatars">
-              <img src="assets/characters/neko.svg" alt="Neko" class="intro-char-img duo-neko">
-              <img src="assets/characters/usagi.svg" alt="Usagi" class="intro-char-img duo-usagi">
-            </div>
-            <div class="intro-content">
-              <div class="intro-meta">
-                <span class="badge-type night-badge">🌙 夜型小貓 × 作息小幫手</span>
-                <span class="intro-title">第三關：健康作息大挑戰</span>
-              </div>
-              <p class="intro-story-text">
-                「明天早上 8 點就要上學了！可是 Neko 平常比較晚睡，早上常常起不來。Usagi 決定陪他一起調整作息！你能幫助 Neko 找到比較健康的睡眠習慣嗎？」
-              </p>
-            </div>
-            <div class="intro-hint-tip">
-              <span>✨ 點擊臥室物品調整環境，並選擇合適的就寢時間！</span>
-            </div>
-          </div>
-
-          <!-- 第三關雙任務工作區 -->
-          <div class="bedroom-workspace">
-
-            <!-- 任務一：整理睡前環境（3 個互動生活物件） -->
-            <div class="bedroom-task-card task-env-card">
-              <div class="task-title-bar">
-                <span class="task-step-badge">任務一</span>
-                <h3>🛏️ 整理睡前環境（點擊物件切換調整）</h3>
-                <span class="task-status-counter" id="env-completed-counter">已調整 0 / 3 項</span>
-              </div>
-              <p class="task-instruction">點擊臥室中的物品，改善睡前環境營造放鬆氛圍：</p>
-
-              <!-- 三個可點擊互動的生活物件 -->
-              <div class="bedroom-scene-items">
-
-                <!-- 1. 手機 -->
-                <div class="bedroom-item-card" id="item-phone" role="button" tabindex="0" title="點擊切換手機使用狀態">
-                  <div class="item-visual-box">
-                    <img id="img-phone" src="assets/props/phone_active.svg" alt="手機狀態" class="item-prop-img">
-                  </div>
-                  <div class="item-info">
-                    <div class="item-name-row">
-                      <span class="item-name">📱 智慧型手機</span>
-                      <span class="item-state-badge badge-active" id="badge-phone">使用中</span>
-                    </div>
-                    <div class="item-feedback" id="feedback-phone">
-                      睡前使用手機，螢幕藍光與訊息容易刺激大腦保持清醒。
-                    </div>
-                    <button class="btn-toggle-item" id="btn-toggle-phone">收起手機</button>
-                  </div>
-                </div>
-
-                <!-- 2. 檯燈 -->
-                <div class="bedroom-item-card" id="item-lamp" role="button" tabindex="0" title="點擊切換檯燈光線亮度">
-                  <div class="item-visual-box">
-                    <img id="img-lamp" src="assets/props/lamp_bright.svg" alt="檯燈狀態" class="item-prop-img">
-                  </div>
-                  <div class="item-info">
-                    <div class="item-name-row">
-                      <span class="item-name">💡 臥室檯燈</span>
-                      <span class="item-state-badge badge-warn" id="badge-lamp">燈光明亮</span>
-                    </div>
-                    <div class="item-feedback" id="feedback-lamp">
-                      太亮的光線會抑制褪黑激素分泌，影響睡意產生。
-                    </div>
-                    <button class="btn-toggle-item" id="btn-toggle-lamp">調為柔和</button>
-                  </div>
-                </div>
-
-                <!-- 3. 書本 -->
-                <div class="bedroom-item-card" id="item-book" role="button" tabindex="0" title="點擊安排睡前放鬆活動">
-                  <div class="item-visual-box">
-                    <img id="img-book" src="assets/props/book_closed.svg" alt="書本狀態" class="item-prop-img">
-                  </div>
-                  <div class="item-info">
-                    <div class="item-name-row">
-                      <span class="item-name">📖 睡前讀物</span>
-                      <span class="item-state-badge badge-idle" id="badge-book">未翻開</span>
-                    </div>
-                    <div class="item-feedback" id="feedback-book">
-                      睡前安靜閱讀或聆聽輕柔音樂，有助於情緒放鬆。
-                    </div>
-                    <button class="btn-toggle-item" id="btn-toggle-book">安靜閱讀</button>
-                  </div>
-                </div>
-
-              </div>
-            </div>
-
-            <!-- 任務二：安排就寢時間 -->
-            <div class="bedroom-task-card task-bedtime-card">
-              <div class="task-title-bar">
-                <span class="task-step-badge">任務二</span>
-                <h3>⏰ 安排就寢時間（固定 07:00 起床）</h3>
-              </div>
-              <p class="task-instruction">
-                Neko 今年 12 歲，明天早上 8 點上學，固定 07:00 起床準備。請為他選擇就寢時間：
-              </p>
-
-              <!-- 六個可選就寢時間按鈕 -->
-              <div class="bedtime-options-grid" id="bedtime-options">
-                <button class="btn-bedtime-choice" data-time="20:30" data-hours="10.5">
-                  <span class="bt-time">20:30</span>
-                  <span class="bt-hours">睡眠 10.5 小時</span>
-                </button>
-                <button class="btn-bedtime-choice active" data-time="21:00" data-hours="10.0">
-                  <span class="bt-time">21:00</span>
-                  <span class="bt-hours">睡眠 10.0 小時</span>
-                </button>
-                <button class="btn-bedtime-choice" data-time="21:30" data-hours="9.5">
-                  <span class="bt-time">21:30</span>
-                  <span class="bt-hours">睡眠 9.5 小時</span>
-                </button>
-                <button class="btn-bedtime-choice" data-time="22:00" data-hours="9.0">
-                  <span class="bt-time">22:00</span>
-                  <span class="bt-hours">睡眠 9.0 小時</span>
-                </button>
-                <button class="btn-bedtime-choice" data-time="22:30" data-hours="8.5">
-                  <span class="bt-time">22:30</span>
-                  <span class="bt-hours">睡眠 8.5 小時</span>
-                </button>
-                <button class="btn-bedtime-choice" data-time="23:00" data-hours="8.0">
-                  <span class="bt-time">23:00</span>
-                  <span class="bt-hours">睡眠 8.0 小時</span>
-                </button>
-              </div>
-
-              <!-- 即時睡眠時數與健康提醒資訊卡 -->
-              <div class="sleep-calculation-card">
-                <div class="calc-row">
-                  <span class="calc-label">🛏️ 安排就寢：<strong id="display-bedtime">21:00</strong></span>
-                  <span class="calc-label">⏰ 固定起床：<strong>07:00</strong></span>
-                  <span class="calc-label">💤 預計睡眠：<strong id="display-sleephours" class="text-highlight">10.0 小時</strong></span>
-                </div>
-                <div class="guideline-reminder-box" id="guideline-box">
-                  <div class="guideline-title">📌 6～12 歲兒童健康睡眠建議：每日約 <strong>9～12 小時</strong></div>
-                  <div class="guideline-status-text" id="guideline-status-text">
-                    🎉 很棒！你安排了符合年齡建議的睡眠時間！
-                  </div>
-                  <div class="guideline-subtext">
-                    * 註：時數為排程估算，實際入睡時間可能晚於上床時間。
-                  </div>
-                </div>
-              </div>
-
-              <!-- 完成第三關按鈕 -->
-              <div class="bedroom-actions-bar">
-                <button id="btn-complete-level3" class="btn-check-main">
-                  <span>✨ 完成健康作息計畫！</span>
-                </button>
-              </div>
-
-            </div>
-
-          </div>
-
-        </div>
-      </section>
-
-      <!-- ============================================== -->
-      <!-- 4. 關卡評量與結果彈窗（Level Result Modal） -->
-      <!-- ============================================== -->
-      <div id="modal-result" class="modal-backdrop">
-        <div class="modal-card">
-          <div class="modal-decor-sparkles">✨ ⭐ ✨</div>
-          <div class="modal-char-expression">
-            <img id="result-char-avatar" src="assets/characters/inu.svg" alt="角色表情" class="result-avatar-img">
-          </div>
-
-          <h2 class="modal-title" id="result-title">第一關任務完成！</h2>
-          <div class="modal-subtitle" id="result-subtitle">Inu 已經有一份新的生活時間表了！</div>
-
-          <!-- 分數數字跑動展示 -->
-          <div class="result-score-box">
-            <div class="score-label">作息模擬分數</div>
-            <div class="score-number-row">
-              <span id="result-score-val" class="score-digits">0</span>
-              <span class="score-unit">分</span>
-            </div>
-            <div class="score-tier-badge" id="result-tier-badge">時間規劃高手！</div>
-          </div>
-
-          <!-- 正向回饋與改善建議 -->
-          <div class="result-feedback-card">
-            <div class="feedback-item positive">
-              <span class="fb-icon">💖</span>
-              <span id="result-feedback-pos" class="fb-text">很棒的作息安排！</span>
-            </div>
-            <div class="feedback-item advice">
-              <span class="fb-icon">💡</span>
-              <span id="result-feedback-adv" class="fb-text">如果晚上早一點休息，早上可能會更有精神喔！</span>
-            </div>
-            <div class="feedback-disclaimer">
-              ⚠️ 分數是遊戲中的參考回饋，不代表你的能力或健康程度。
-            </div>
-          </div>
-
-          <!-- 操作按鈕：返回調整 vs 繼續下一關（絕不受分數限制！） -->
-          <div class="modal-actions-row">
-            <button id="btn-result-adjust" class="btn-secondary">
-              <span>✏️ 返回調整</span>
-            </button>
-            <button id="btn-result-next" class="btn-primary">
-              <span id="btn-result-next-text">繼續下一關 ➔</span>
-            </button>
+          <div class="slider-row">
+            <span class="slider-label">40%</span>
+            <input type="range" id="power-slider" min="40" max="100" step="5" value="75" aria-label="調整擊球力道">
+            <span class="slider-label">100%</span>
           </div>
         </div>
       </div>
 
-      <!-- ============================================== -->
-      <!-- 5. 最終冠軍通關畫面（Final Victory Screen） -->
-      <!-- ============================================== -->
-      <section id="screen-victory" class="game-screen">
-        <canvas id="confetti-canvas"></canvas>
-        <div class="victory-card">
-          <div class="victory-badge-glow">
-            <img src="assets/icons/medal.svg" alt="生理時鐘管理大師金牌" class="victory-medal-icon">
-          </div>
-          <h1 class="victory-title">👑 生理時鐘管理大師！</h1>
-          <div class="victory-subtitle">恭喜你完成三項挑戰，成為生活節奏引導專家！</div>
+      <!-- 大型揮棒按鈕 -->
+      <button id="swing-btn" class="swing-btn">
+        <span>⚾ 揮棒！</span>
+      </button>
+    </footer>
 
-          <!-- 三好友慶祝插畫 -->
-          <div class="victory-trio-scene">
-            <img src="assets/characters/trio.svg" alt="好友一同慶祝" class="victory-trio-img">
-          </div>
+    <!-- 首頁畫面（預設顯示） -->
+    <div id="start-screen" class="overlay-screen active">
+      <div class="modal-card">
+        <div class="modal-header-decor">⚾ 🏆 🌟</div>
+        <h1 class="game-title">《全壘打大作戰》</h1>
+        <div class="game-subtitle">Home Run Adventure ． 棒球科學與球場決策</div>
+        <p class="modal-description">
+          <strong>歡迎來到大聯盟！</strong><br><br>
+          你將同時身兼<strong>「球團總管」</strong>與<strong>「球隊王牌打者」</strong>！<br>
+          每一座球場的全壘打牆距離與高度，都暗藏著決定比賽勝負的策略。<br>
+          面對大都會隊的打擊低潮、紅襪隊的市區地形限制、落磯隊的高山稀薄空氣，<br>
+          你能做出最佳改建決策，並親自上場轟出勝利全壘打嗎？
+        </p>
+        <button id="start-btn" class="primary-btn">進入總管決策室 ➔</button>
+      </div>
+    </div>
 
-          <!-- 三關得分回顧卡片 -->
-          <div class="scores-summary-grid">
-            <div class="summary-col">
-              <div class="col-head">🌅 第 1 關</div>
-              <div class="col-name">晨光活力計畫</div>
-              <div class="col-score" id="summary-score-1">-- 分</div>
-            </div>
-            <div class="summary-col">
-              <div class="col-head">🌙 第 2 關</div>
-              <div class="col-name">夜貓子的時間表</div>
-              <div class="col-score" id="summary-score-2">-- 分</div>
-            </div>
-            <div class="summary-col">
-              <div class="col-head">✨ 第 3 關</div>
-              <div class="col-name">健康作息大挑戰</div>
-              <div class="col-score" id="summary-score-3">-- 分</div>
-            </div>
-          </div>
+    <!-- 知識決策彈窗（引起動機的有趣提問與球場策略改建） -->
+    <div id="decision-screen" class="overlay-screen">
+      <div class="modal-card decision-card">
+        <div class="decision-badge" id="decision-badge">⚾ 球團總管決策室 ． 第 1 關</div>
+        <h2 id="decision-title" class="modal-title">大都會隊的困境</h2>
+        <div id="decision-context" class="decision-context-box">
+          隊上打者最近手感冰冷，全壘打遲遲打不出來，球迷直呼比賽沉悶！身為球團總管，休賽季該如何改建主場，幫助自家打者更容易轟出全壘打？
+        </div>
 
-          <!-- 核心教育總結文字 -->
-          <div class="victory-concept-box">
-            <p>
-              「每個人的生理時鐘都不太一樣。<br>
-              有人早上精神好，有人晚上比較有活力。<br>
-              不論是晨型人還是夜型人，<strong>充足睡眠與健康作息都很重要！</strong>」
-            </p>
-          </div>
+        <!-- 選項按鈕區 -->
+        <div id="decision-options" class="decision-options-grid">
+          <button class="decision-opt-btn" id="opt-btn-a" data-choice="A">
+            <span class="opt-tag">A</span>
+            <span class="opt-text" id="opt-text-a">把全壘打牆距離向前縮短</span>
+          </button>
+          <button class="decision-opt-btn" id="opt-btn-b" data-choice="B">
+            <span class="opt-tag">B</span>
+            <span class="opt-text" id="opt-text-b">把全壘打牆往後退（拉長距離）</span>
+          </button>
+        </div>
 
-          <!-- 動作按鈕 -->
-          <div class="victory-actions-row">
-            <button id="btn-play-again" class="btn-primary">
-              <span>🔄 再玩一次</span>
-            </button>
-            <button id="btn-return-home" class="btn-secondary">
-              <span>🏠 返回首頁</span>
-            </button>
+        <!-- 決策回饋與知識小卡（點選後展開） -->
+        <div id="decision-feedback" class="decision-feedback-box" style="display: none;">
+          <div id="feedback-result-title" class="feedback-title">🎯 決策正確！球場改建中...</div>
+          <p id="feedback-knowledge-text" class="feedback-text">
+            2013 年紐約大都會隊球場（Citi Field）就曾因應球員打擊能力不佳而縮短全壘打牆距離，結果有效提升了隊上球員的全壘打數量！
+          </p>
+          <div class="modal-btn-row">
+            <button id="decision-start-action-btn" class="primary-btn">上場揮棒！印證改建成果 ➔</button>
           </div>
         </div>
-      </section>
+      </div>
+    </div>
 
-    </main>
+    <!-- 關卡通關成功彈窗 -->
+    <div id="level-clear-screen" class="overlay-screen">
+      <div class="modal-card">
+        <div class="modal-header-decor">🎉 ⚾ 🎆</div>
+        <h2 id="level-clear-title" class="modal-title">挑戰成功！</h2>
+        <p id="level-clear-msg" class="modal-description">
+          全壘打！漂亮的一擊！你成功越過第一座球場的圍牆！
+        </p>
+        <div id="level-clear-knowledge" class="modal-hint-box" style="margin-top: 10px;">
+          💡 知識小結：圍牆縮短後，打者不需要打得特別遠就能越過圍牆，大大提升了全壘打的成功率！
+        </div>
+        <div class="modal-btn-row">
+          <button id="next-level-btn" class="success-btn">進入下一座球場 ➔</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 關卡挑戰失敗彈窗（3 次機會用盡） -->
+    <div id="level-fail-screen" class="overlay-screen">
+      <div class="modal-card">
+        <div class="modal-header-decor">⚾ 💦 💭</div>
+        <h2 class="modal-title">挑戰失敗！再試一次！</h2>
+        <p class="modal-description">
+          別灰心！觀察剛才棒球飛行的方向，調整角度與力道，再挑戰一次吧！
+        </p>
+        <div id="level-fail-hint" class="modal-hint-box">
+          💡 提示：差一點就到圍牆了！試著增加力道，或調整角度！
+        </div>
+        <div class="modal-btn-row">
+          <button id="retry-btn" class="primary-btn">重新挑戰本關</button>
+          <button id="fail-home-btn" class="secondary-btn">返回首頁</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 最終冠軍通關畫面 -->
+    <div id="champion-screen" class="overlay-screen">
+      <div class="modal-card" style="max-width: 680px;">
+        <div class="modal-header-decor">🏆 👑 🌟</div>
+        <h1 class="modal-title">大聯盟傳奇總管 ＆ 全壘打王！</h1>
+        <p class="modal-description">
+          太精彩了！你成功征服了三座大聯盟傳奇球場！<br>
+          你不僅用科學眼光做出了最佳球場決策，更親自揮棒驗證了物理規律！
+        </p>
+        <div class="champion-summary-box">
+          <div class="summary-item">
+            <span class="summary-icon">🏟️</span>
+            <div><strong>大都會隊 Citi Field</strong>：縮短圍牆距離，能讓打擊陷入低潮的打者更容易擊出全壘打。</div>
+          </div>
+          <div class="summary-item">
+            <span class="summary-icon">🧱</span>
+            <div><strong>紅襪隊綠色怪物</strong>：面對腹地受限的短外野，加高圍牆能防堵全壘打，考驗打者的高仰角打擊技巧。</div>
+          </div>
+          <div class="summary-item">
+            <span class="summary-icon">🏔️</span>
+            <div><strong>落磯隊庫爾斯球場</strong>：高山海拔 1,600 公尺空氣稀薄阻力小，球能飛超遠，需超深遠圍牆平衡比賽！</div>
+          </div>
+        </div>
+        <div class="modal-btn-row">
+          <button id="champion-restart-btn" class="primary-btn">再次挑戰</button>
+          <button id="champion-home-btn" class="secondary-btn">返回首頁</button>
+        </div>
+      </div>
+    </div>
 
   </div>
 
