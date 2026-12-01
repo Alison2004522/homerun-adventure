@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="100%" height="100%">
+  <defs>
+    <filter id="shadow-lei" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3" flood-opacity="0.15"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow-lei)">
+    <!-- Legs & Shorts -->
+    <rect x="80" y="195" width="14" height="28" rx="6" fill="#FFE0B2"/>
+    <rect x="106" y="195" width="14" height="28" rx="6" fill="#FFE0B2"/>
+    <rect x="74" y="172" width="24" height="26" rx="4" fill="#42A5F5"/>
+    <rect x="102" y="172" width="24" height="26" rx="4" fill="#42A5F5"/>
+    <ellipse cx="87" cy="225" rx="14" ry="7" fill="#FFA726"/>
+    <ellipse cx="113" cy="225" rx="14" ry="7" fill="#FFA726"/>
+    <rect x="80" y="222" width="14" height="4" rx="1" fill="#FFFFFF"/>
+    <rect x="106" y="222" width="14" height="4" rx="1" fill="#FFFFFF"/>
+
+    <!-- T-Shirt -->
+    <path d="M62 135 Q100 125 138 135 L142 178 Q100 183 58 178 Z" fill="#FFCA28"/>
+    <path d="M93 152 Q100 144 107 152 Q100 162 93 152 Z" fill="#FB8C00"/>
+    <circle cx="98" cy="151" r="1.5" fill="#FFE082"/>
+
+    <!-- Arms (Crossed/Impatient) -->
+    <path d="M62 135 Q44 156 68 164" fill="none" stroke="#FFE0B2" stroke-width="12" stroke-linecap="round"/>
+    <path d="M138 135 Q156 156 132 164" fill="none" stroke="#FFE0B2" stroke-width="12" stroke-linecap="round"/>
+
+    <!-- Head -->
+    <circle cx="100" cy="85" r="42" fill="#FFE0B2"/>
+    <path d="M56 80 Q52 45 75 42 Q90 35 105 38 Q130 35 144 65 Q145 85 142 90 Z" fill="#3E2723"/>
+    <path d="M58 75 L68 60 L78 72 L90 55 L102 70 L115 56 L128 72 L138 65 L142 80" fill="#3E2723"/>
+
+    <!-- Cap -->
+    <path d="M60 62 Q100 50 140 62 L155 68 Q100 55 45 68 Z" fill="#26A69A"/>
+    <path d="M65 60 Q100 48 135 60 L132 48 Q100 38 68 48 Z" fill="#80CBC4"/>
+
+    <circle cx="58" cy="88" r="8" fill="#FFE0B2"/>
+    <circle cx="142" cy="88" r="8" fill="#FFE0B2"/>
+
+    <!-- Sweat drop -->
+    <path d="M134 62 Q142 74 134 78 Q126 74 134 62 Z" fill="#4FC3F7" stroke="#0288D1" stroke-width="1.2"/>
+
+    <!-- Blush -->
+    <ellipse cx="75" cy="98" rx="8" ry="4.5" fill="#FF8A80" opacity="0.5"/>
+    <ellipse cx="125" cy="98" rx="8" ry="4.5" fill="#FF8A80" opacity="0.5"/>
+
+    <!-- Impatient Eyes -->
+    <ellipse cx="80" cy="89" rx="5.5" ry="5.5" fill="#212121"/>
+    <ellipse cx="120" cy="89" rx="5.5" ry="5.5" fill="#212121"/>
+    <circle cx="79" cy="87" r="2" fill="#FFFFFF"/>
+    <circle cx="119" cy="87" r="2" fill="#FFFFFF"/>
+
+    <!-- Furrowed Eyebrows -->
+    <path d="M72 78 L87 74" stroke="#3E2723" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M128 78 L113 74" stroke="#3E2723" stroke-width="2.5" stroke-linecap="round"/>
+
+    <!-- Tense Flat/Frown Mouth -->
+    <path d="M90 103 Q100 98 110 103" fill="none" stroke="#8D4E63" stroke-width="2.8" stroke-linecap="round"/>
+  </g>
+</svg>

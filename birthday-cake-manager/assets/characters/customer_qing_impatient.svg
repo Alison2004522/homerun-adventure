@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="100%" height="100%">
+  <defs>
+    <filter id="shadow-qi" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3" flood-opacity="0.15"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow-qi)">
+    <!-- Ponytail -->
+    <path d="M130 90 Q165 100 160 135 Q145 145 135 115 Z" fill="#4E342E"/>
+    <circle cx="135" cy="98" r="6" fill="#FF80AB"/>
+
+    <!-- Legs & Skirt -->
+    <rect x="82" y="195" width="14" height="28" rx="6" fill="#FFE0B2"/>
+    <rect x="104" y="195" width="14" height="28" rx="6" fill="#FFE0B2"/>
+    <ellipse cx="89" cy="225" rx="12" ry="6" fill="#FF8DA1"/>
+    <ellipse cx="111" cy="225" rx="12" ry="6" fill="#FF8DA1"/>
+
+    <!-- Dress -->
+    <path d="M60 140 Q100 130 140 140 L152 195 Q100 205 48 195 Z" fill="#FFE082"/>
+    <!-- Cardigan Top -->
+    <path d="M65 135 Q100 125 135 135 L140 170 Q100 175 60 170 Z" fill="#FF8DA1"/>
+    <path d="M92 135 L100 155 L108 135" fill="#FFE082"/>
+
+    <!-- Arms (One hand checking wristwatch/nervous) -->
+    <path d="M65 140 Q45 155 68 170" fill="none" stroke="#FFE0B2" stroke-width="11" stroke-linecap="round"/>
+    <path d="M135 140 Q152 162 128 172" fill="none" stroke="#FFE0B2" stroke-width="11" stroke-linecap="round"/>
+    <rect x="90" y="168" width="20" height="16" rx="3" fill="#D7CCC8"/>
+    <path d="M95 168 Q100 160 105 168" fill="none" stroke="#8D6E63" stroke-width="2"/>
+
+    <!-- Head -->
+    <circle cx="100" cy="85" r="42" fill="#FFE0B2"/>
+    <!-- Hair back -->
+    <path d="M58 85 Q54 130 75 130 Q100 135 125 130 Q146 130 142 85 Z" fill="#4E342E"/>
+    <!-- Hair bangs -->
+    <path d="M60 80 Q80 50 100 50 Q120 50 140 80 Q115 65 100 75 Q85 65 60 80 Z" fill="#4E342E"/>
+    <circle cx="58" cy="88" r="8" fill="#FFE0B2"/>
+    <circle cx="142" cy="88" r="8" fill="#FFE0B2"/>
+
+    <!-- Hair accessory -->
+    <circle cx="70" cy="65" r="5" fill="#FFF59D"/>
+    <circle cx="70" cy="65" r="2.5" fill="#FFA726"/>
+
+    <!-- Sweat drop -->
+    <path d="M134 62 Q142 74 134 78 Q126 74 134 62 Z" fill="#4FC3F7" stroke="#0288D1" stroke-width="1.2"/>
+
+    <!-- Blush (stressed) -->
+    <ellipse cx="75" cy="97" rx="7" ry="4" fill="#FF8A80" opacity="0.5"/>
+    <ellipse cx="125" cy="97" rx="7" ry="4" fill="#FF8A80" opacity="0.5"/>
+
+    <!-- Eyes (Worried / Looking sideways) -->
+    <ellipse cx="80" cy="89" rx="5" ry="5.5" fill="#3E2723"/>
+    <ellipse cx="120" cy="89" rx="5" ry="5.5" fill="#3E2723"/>
+    <circle cx="81" cy="87" r="1.8" fill="#FFFFFF"/>
+    <circle cx="121" cy="87" r="1.8" fill="#FFFFFF"/>
+
+    <!-- Furrowed Worried Eyebrows -->
+    <path d="M73 79 L87 75" fill="none" stroke="#4E342E" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M127 79 L113 75" fill="none" stroke="#4E342E" stroke-width="2.5" stroke-linecap="round"/>
+
+    <!-- Wavy Tense Mouth -->
+    <path d="M92 102 Q96 99 100 102 Q104 105 108 102" fill="none" stroke="#8D4E63" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+</svg>

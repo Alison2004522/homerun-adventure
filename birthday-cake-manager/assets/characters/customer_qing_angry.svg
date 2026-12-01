@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="100%" height="100%">
+  <defs>
+    <filter id="shadow-qa" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3" flood-opacity="0.2"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow-qa)">
+    <!-- Anger mark -->
+    <path d="M138 42 Q144 48 150 42 M138 54 Q144 48 150 54 M136 48 Q142 48 136 42 M152 48 Q146 48 152 54" fill="none" stroke="#E53935" stroke-width="3" stroke-linecap="round"/>
+
+    <!-- Ponytail -->
+    <path d="M130 90 Q168 95 162 132 Q147 142 135 115 Z" fill="#4E342E"/>
+    <circle cx="135" cy="98" r="6" fill="#FF80AB"/>
+
+    <!-- Legs & Skirt -->
+    <rect x="82" y="195" width="14" height="28" rx="6" fill="#FFE0B2"/>
+    <rect x="104" y="195" width="14" height="28" rx="6" fill="#FFE0B2"/>
+    <ellipse cx="89" cy="225" rx="12" ry="6" fill="#FF8DA1"/>
+    <ellipse cx="111" cy="225" rx="12" ry="6" fill="#FF8DA1"/>
+
+    <!-- Dress -->
+    <path d="M60 140 Q100 130 140 140 L152 195 Q100 205 48 195 Z" fill="#FFE082"/>
+    <path d="M65 135 Q100 125 135 135 L140 170 Q100 175 60 170 Z" fill="#FF8DA1"/>
+    <path d="M92 135 L100 155 L108 135" fill="#FFE082"/>
+
+    <!-- Arms on hips (angry stance) -->
+    <path d="M65 138 Q42 155 62 172" fill="none" stroke="#FFE0B2" stroke-width="11" stroke-linecap="round"/>
+    <path d="M135 138 Q158 155 138 172" fill="none" stroke="#FFE0B2" stroke-width="11" stroke-linecap="round"/>
+
+    <!-- Head (slightly flushed) -->
+    <circle cx="100" cy="85" r="42" fill="#FFCCBC"/>
+    <path d="M58 85 Q54 130 75 130 Q100 135 125 130 Q146 130 142 85 Z" fill="#4E342E"/>
+    <path d="M60 80 Q80 50 100 50 Q120 50 140 80 Q115 65 100 75 Q85 65 60 80 Z" fill="#4E342E"/>
+    <circle cx="58" cy="88" r="8" fill="#FFCCBC"/>
+    <circle cx="142" cy="88" r="8" fill="#FFCCBC"/>
+
+    <!-- Hair accessory -->
+    <circle cx="70" cy="65" r="5" fill="#FFF59D"/>
+    <circle cx="70" cy="65" r="2.5" fill="#FFA726"/>
+
+    <!-- Angry cheeks -->
+    <ellipse cx="74" cy="96" rx="8" ry="4.5" fill="#EF5350" opacity="0.65"/>
+    <ellipse cx="126" cy="96" rx="8" ry="4.5" fill="#EF5350" opacity="0.65"/>
+
+    <!-- Sharp Angry Eyes -->
+    <ellipse cx="80" cy="89" rx="5" ry="5" fill="#3E2723"/>
+    <ellipse cx="120" cy="89" rx="5" ry="5" fill="#3E2723"/>
+    <circle cx="79" cy="87.5" r="1.5" fill="#FFFFFF"/>
+    <circle cx="119" cy="87.5" r="1.5" fill="#FFFFFF"/>
+
+    <!-- Steep Angry Eyebrows -->
+    <path d="M72 75 L88 83" fill="none" stroke="#3E2723" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M128 75 L112 83" fill="none" stroke="#3E2723" stroke-width="3.2" stroke-linecap="round"/>
+
+    <!-- Angry Open Mouth -->
+    <path d="M91 104 Q100 95 109 104 Q105 110 100 110 Q95 110 91 104 Z" fill="#B71C1C"/>
+  </g>
+</svg>

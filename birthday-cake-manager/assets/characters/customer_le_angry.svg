@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="100%" height="100%">
+  <defs>
+    <filter id="shadow-lea" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3" flood-opacity="0.2"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow-lea)">
+    <!-- Anger mark -->
+    <path d="M138 40 Q144 46 150 40 M138 52 Q144 46 150 52 M136 46 Q142 46 136 40 M152 46 Q146 46 152 52" fill="none" stroke="#E53935" stroke-width="3" stroke-linecap="round"/>
+
+    <!-- Legs & Shorts -->
+    <rect x="80" y="195" width="14" height="28" rx="6" fill="#FFE0B2"/>
+    <rect x="106" y="195" width="14" height="28" rx="6" fill="#FFE0B2"/>
+    <rect x="74" y="172" width="24" height="26" rx="4" fill="#42A5F5"/>
+    <rect x="102" y="172" width="24" height="26" rx="4" fill="#42A5F5"/>
+    <ellipse cx="87" cy="225" rx="14" ry="7" fill="#FFA726"/>
+    <ellipse cx="113" cy="225" rx="14" ry="7" fill="#FFA726"/>
+    <rect x="80" y="222" width="14" height="4" rx="1" fill="#FFFFFF"/>
+    <rect x="106" y="222" width="14" height="4" rx="1" fill="#FFFFFF"/>
+
+    <!-- T-Shirt -->
+    <path d="M62 135 Q100 125 138 135 L142 178 Q100 183 58 178 Z" fill="#FFCA28"/>
+    <path d="M93 152 Q100 144 107 152 Q100 162 93 152 Z" fill="#FB8C00"/>
+    <circle cx="98" cy="151" r="1.5" fill="#FFE082"/>
+
+    <!-- Arms raised impatiently -->
+    <path d="M62 135 Q40 120 48 106" fill="none" stroke="#FFE0B2" stroke-width="12" stroke-linecap="round"/>
+    <path d="M138 135 Q160 120 152 106" fill="none" stroke="#FFE0B2" stroke-width="12" stroke-linecap="round"/>
+
+    <!-- Head (flushed red) -->
+    <circle cx="100" cy="85" r="42" fill="#FFCCBC"/>
+    <path d="M56 80 Q52 45 75 42 Q90 35 105 38 Q130 35 144 65 Q145 85 142 90 Z" fill="#3E2723"/>
+    <path d="M58 75 L68 60 L78 72 L90 55 L102 70 L115 56 L128 72 L138 65 L142 80" fill="#3E2723"/>
+
+    <!-- Cap -->
+    <path d="M60 62 Q100 50 140 62 L155 68 Q100 55 45 68 Z" fill="#26A69A"/>
+    <path d="M65 60 Q100 48 135 60 L132 48 Q100 38 68 48 Z" fill="#80CBC4"/>
+
+    <circle cx="58" cy="88" r="8" fill="#FFCCBC"/>
+    <circle cx="142" cy="88" r="8" fill="#FFCCBC"/>
+
+    <!-- Angry cheeks -->
+    <ellipse cx="74" cy="97" rx="8" ry="4.5" fill="#EF5350" opacity="0.7"/>
+    <ellipse cx="126" cy="97" rx="8" ry="4.5" fill="#EF5350" opacity="0.7"/>
+
+    <!-- Angry Eyes -->
+    <ellipse cx="80" cy="89" rx="5.5" ry="5" fill="#212121"/>
+    <ellipse cx="120" cy="89" rx="5.5" ry="5" fill="#212121"/>
+    <circle cx="79" cy="87.5" r="1.5" fill="#FFFFFF"/>
+    <circle cx="119" cy="87.5" r="1.5" fill="#FFFFFF"/>
+
+    <!-- Steep Angry Eyebrows -->
+    <path d="M71 75 L88 83" stroke="#3E2723" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M129 75 L112 83" stroke="#3E2723" stroke-width="3.2" stroke-linecap="round"/>
+
+    <!-- Shouting Angry Mouth -->
+    <path d="M89 104 Q100 94 111 104 Q108 113 100 113 Q92 113 89 104 Z" fill="#B71C1C"/>
+    <rect x="94" y="102" width="12" height="3" rx="1" fill="#FFFFFF"/>
+  </g>
+</svg>
